@@ -1,0 +1,34 @@
+# Contoh ekstensi deklaratif HTML (MangaStream / Themesia / Madara).
+# Ubah enabled = true dan sesuaikan base_url serta CSS selector jika ingin mengaktifkan sumber HTML baru.
+
+[source]
+id = "mangastream-example"
+name = "MangaStream Example"
+kind = "html_selector"
+lang = "id"
+enabled = false
+base_url = "https://example.com"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+referer = "https://example.com/"
+
+[endpoints]
+popular = "/manga/?page={page}&order=popular"
+latest = "/manga/?page={page}&order=update"
+search = "/?s={query}&page={page}"
+
+[selectors]
+list_item = "div.bsx"
+title = "div.tt"
+url = "a::attr(href)"
+cover = "img::attr(src)"
+detail_title = "h1.entry-title"
+detail_description = "div.entry-content"
+detail_author = "span.author"
+detail_status = "span.status"
+detail_genres = "span.mgen a"
+chapter_item = "#chapterlist li"
+chapter_title = "span.chapternum"
+chapter_url = "a::attr(href)"
+page_image = "#readerarea img::attr(src)"

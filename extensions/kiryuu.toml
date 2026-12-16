@@ -1,0 +1,27 @@
+[source]
+id = "kiryuu"
+name = "Kiryuu"
+kind = "html_selector"
+lang = "id"
+enabled = true
+base_url = "https://v8.kiryuu.to"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://v8.kiryuu.to/"
+
+[endpoints]
+popular = "/manga/page/{page}/"
+latest = "/manga/page/{page}/"
+search = "/manga/page/{page}/?s={query}"
+
+[selectors]
+list_item = "div.break-words"
+title = "img.wp-post-image::attr(alt)"
+url = "a[href*='/manga/']::attr(href)"
+cover = "img.wp-post-image::attr(src)"
+detail_title = "h1"
+chapter_item = "#chapter-list div[data-chapter-number]"
+chapter_title = "a"
+chapter_url = "a::attr(href)"
+page_image = "section[data-image-data] img::attr(src)"

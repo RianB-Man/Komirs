@@ -1,0 +1,12 @@
+[source]
+id = "shinigami"
+name = "Shinigami"
+kind = "shinigami_api"
+lang = "id"
+enabled = true
+base_url = "https://app.shinigami.asia"
+api_url = "https://api.shinigami.io"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://app.shinigami.asia/"

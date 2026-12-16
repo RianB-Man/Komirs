@@ -1,0 +1,29 @@
+[source]
+id = "komiku"
+name = "Komiku"
+kind = "html_selector"
+lang = "id"
+enabled = true
+base_url = "https://komiku.org"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://komiku.org/"
+
+[endpoints]
+popular = "https://api.komiku.org/manga/page/{page}/?orderby=meta_value_num"
+latest = "https://api.komiku.org/manga/page/{page}/?orderby=modified"
+search = "https://api.komiku.org/?post_type=manga&s={query}"
+
+[selectors]
+list_item = "div.bge"
+title = "div.kan h3"
+url = "div.bgei a::attr(href)"
+cover = "div.bgei img::attr(src)"
+detail_title = "#Judul h1"
+detail_description = "#Judul p.desc"
+detail_genres = "ul.genre li a"
+chapter_item = "#daftarChapter tr"
+chapter_title = "td.judulseries a"
+chapter_url = "td.judulseries a::attr(href)"
+page_image = "#Baca_Komik img.ww"

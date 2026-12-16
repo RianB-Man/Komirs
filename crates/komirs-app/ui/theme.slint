@@ -1,0 +1,56 @@
+export global Palette {
+    in-out property <bool> dark-mode: false;
+
+    // Core NOVA GLASS (Light default) & Deep Glacier Frost (Dark companion) color tokens
+    out property <color> canvas: dark-mode ? #0C1220 : #F2F7FD;
+    out property <color> surface: dark-mode ? #141E30 : #EFF5FD;
+    out property <color> elevated: dark-mode ? #1D2B44 : #E4EEFB;
+    out property <color> border: dark-mode ? #273752 : #CFDCEB;
+    out property <color> border-subtle: dark-mode ? #1C293E : #DADEE9;
+
+    out property <color> text: dark-mode ? #EEF4FF : #2D3A44;
+    out property <color> muted: dark-mode ? #96A7C2 : #556170;
+    out property <color> accent: dark-mode ? #79B6F8 : #4C7CE5;
+    out property <color> accent-hover: dark-mode ? #93C7FF : #3D6CD4;
+    out property <color> accent-text: #102038;
+    out property <color> error: dark-mode ? #F5848C : #C42B23;
+    out property <color> shadow: dark-mode ? rgba(4, 10, 22, 0.55) : rgba(130, 158, 198, 0.28);
+    out property <color> media-frame: #0A213B;
+
+    // NOVA GLASS atmospheric gradients, frosted surfaces & specular catchlights
+    out property <brush> canvas-bg: dark-mode
+        ? @linear-gradient(180deg, #0B111E 0%, #101A2C 55%, #0D1524 100%)
+        : @linear-gradient(180deg, #F6F9FF 0%, #F2F7FD 50%, #F0F4FE 100%);
+
+    out property <brush> sidebar-glass-bg: dark-mode
+        ? @linear-gradient(165deg, rgba(24, 35, 56, 0.96) 0%, rgba(14, 21, 35, 0.94) 60%, rgba(19, 28, 46, 0.96) 100%)
+        : @linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(238, 244, 251, 0.90) 60%, rgba(244, 247, 253, 0.95) 100%);
+
+    out property <brush> card-glass-bg: dark-mode
+        ? @linear-gradient(155deg, rgba(26, 38, 60, 0.94) 0%, rgba(18, 27, 43, 0.90) 60%, rgba(22, 33, 52, 0.94) 100%)
+        : @linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(235, 244, 252, 0.88) 58%, rgba(244, 247, 253, 0.94) 100%);
+
+    out property <brush> card-glass-hover: dark-mode
+        ? @linear-gradient(155deg, rgba(34, 49, 76, 0.96) 0%, rgba(23, 34, 54, 0.92) 60%, rgba(30, 44, 68, 0.96) 100%)
+        : @linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(226, 238, 252, 0.94) 58%, rgba(239, 246, 255, 0.98) 100%);
+
+    out property <brush> cta-gradient: @linear-gradient(90deg, #89A4F7 0%, #72B6F0 52%, #84D0F6 100%);
+    out property <brush> cta-gradient-hover: @linear-gradient(90deg, #7B98F5 0%, #60AAEE 52%, #72C7F4 100%);
+    out property <brush> progress-gradient: @linear-gradient(90deg, #89A4F7 0%, #72B6F0 52%, #84D0F6 100%);
+
+    out property <brush> glass-bg: dark-mode
+        ? @linear-gradient(155deg, rgba(26, 38, 60, 0.90) 0%, rgba(15, 23, 38, 0.84) 58%, rgba(22, 33, 52, 0.88) 100%)
+        : @linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(235, 243, 252, 0.88) 60%, rgba(246, 250, 255, 0.94) 100%);
+
+    out property <brush> glass-border: dark-mode
+        ? @linear-gradient(155deg, rgba(186, 216, 255, 0.30) 0%, rgba(120, 154, 210, 0.10) 55%, rgba(186, 216, 255, 0.18) 100%)
+        : @linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(196, 212, 235, 0.65) 55%, rgba(255, 255, 255, 0.90) 100%);
+
+    out property <color> glass-sheen: dark-mode ? rgba(186, 216, 255, 0.28) : #F7FAFF;
+    out property <color> glass-btn-bg: dark-mode ? rgba(255, 255, 255, 0.08) : rgba(239, 244, 252, 0.92);
+    out property <color> glass-btn-hover: dark-mode ? rgba(255, 255, 255, 0.16) : rgba(224, 236, 252, 0.96);
+    out property <color> glass-btn-border: dark-mode ? rgba(186, 216, 255, 0.20) : #CFDCEB;
+
+    // Cover bottom scrim matching NOVA GLASS dark media frame
+    out property <brush> scrim-bottom: @linear-gradient(180deg, rgba(10, 33, 59, 0.0) 0%, rgba(10, 33, 59, 0.88) 100%);
+}

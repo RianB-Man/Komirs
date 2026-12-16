@@ -1,0 +1,1902 @@
+import { Palette } from "theme.slint";
+import { KButton, KGlassButton, KIcon, KInput, KMangaCard, KNavItem } from "widgets.slint";
+
+export { Palette }
+
+export struct MangaCardItem {
+    source-id: string,
+    manga-id: string,
+    title: string,
+    subtitle: string,
+    badge-text: string,
+    cover: image,
+    has-cover: bool,
+}
+
+export struct ChapterItem {
+    chapter-index: int,
+    name: string,
+    published-at: string,
+    is-last-read: bool,
+}
+
+export struct HistoryRowItem {
+    source-id: string,
+    manga-id: string,
+    manga-title: string,
+    chapter-name: string,
+    page-number: int,
+    read-at: string,
+}
+
+export struct SourceRowItem {
+    id: string,
+    name: string,
+    kind-label: string,
+    lang: string,
+    enabled: bool,
+}
+
+export struct TileItem {
+    page-index: int,
+    tile-index: int,
+    y-offset: float,
+    width: float,
+    height: float,
+    loaded: bool,
+    loading: bool,
+    error-text: string,
+    image: image,
+}
+
+export component AppWindow inherits Window {
+    title: "Komirs";
+    icon: @image-url("../assets/icon_window.png");
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    min-width: 820px;
+    min-height: 560px;
+    background: Palette.canvas;
+
+    // Navigation & Telemetry
+    // 0: Library, 1: Browse, 2: History, 3: Sources, 4: Settings, 5: Detail, 6: Reader
+    in-out property <int> active-view: 0;
+    in-out property <bool> sidebar-collapsed: false;
+    in-out property <string> ram-ws-text: "RAM: 0.0 MB";
+    in-out property <string> ram-priv-text: "Private: 0.0 MB";
+    in-out property <string> tile-cache-text: "Tile: 0.0 / 36 MB";
+    in-out property <string> cover-cache-text: "Sampul: 0.0 MB (0 item)";
+    in-out property <string> disk-cache-text: "Disk: 0.00 MB (0 file)";
+
+    // Library + Spotlight (real latest reading history entry)
+    in-out property <int> library-total-count: 0;
+    in-out property <int> library-filtered-count: 0;
+    in-out property <string> library-filter: "";
+    in-out property <[string]> library-categories: [];
+    in-out property <string> library-category: "";
+    in-out property <int> library-page: 1;
+    in-out property <int> library-total-pages: 1;
+    in-out property <string> library-import-msg: "";
+    in-out property <[MangaCardItem]> library-items: [];
+    in-out property <bool> has-spotlight: false;
+    in-out property <string> spotlight-source-id: "";
+    in-out property <string> spotlight-manga-id: "";
+    in-out property <string> spotlight-title: "";
+    in-out property <string> spotlight-chapter: "";
+    in-out property <int> spotlight-page: 1;
+    in-out property <image> spotlight-cover;
+    in-out property <bool> spotlight-has-cover: false;
+
+    // Browse
+    in-out property <[SourceRowItem]> enabled-sources: [];
+    in-out property <string> browse-source-id: "shinigami";
+    in-out property <int> browse-mode: 0; // 0: Popular, 1: Latest, 2: Search
+    in-out property <string> browse-query: "";
+    in-out property <int> browse-page: 1;
+    in-out property <bool> browse-has-next: false;
+    in-out property <int> browse-status: 0; // 0: Idle, 1: Loading, 2: Ready, 3: Error
+    in-out property <string> browse-error: "";
+    in-out property <[MangaCardItem]> browse-items: [];
+
+    // Detail
+    in-out property <int> detail-status: 0; // 1: Loading, 2: Ready, 3: Error
+    in-out property <string> detail-error: "";
+    in-out property <string> detail-title: "";
+    in-out property <string> detail-meta: "";
+    in-out property <string> detail-genres: "";
+    in-out property <string> detail-description: "";
+    in-out property <image> detail-cover;
+    in-out property <bool> detail-has-cover: false;
+    in-out property <bool> detail-in-library: false;
+    in-out property <bool> detail-sort-newest: true;
+    in-out property <string> detail-cta-label: "Mulai Baca Chapter Awal";
+    in-out property <bool> detail-has-cta: false;
+    in-out property <[ChapterItem]> detail-chapters: [];
+
+    // Reader
+    in-out property <int> reader-status: 0; // 1: Loading, 2: Ready, 3: Error
+    in-out property <string> reader-error: "";
+    in-out property <string> reader-header: "";
+    in-out property <bool> reader-single-page: false;
+    in-out property <bool> reader-fit-width: false;
+    in-out property <bool> reader-hud-visible: true;
+    in-out property <int> reader-zoom-pct: 100;
+    in-out property <bool> reader-has-prev-ch: false;
+    in-out property <bool> reader-has-next-ch: false;
+    in-out property <int> reader-current-page: 0;
+    in-out property <int> reader-total-pages: 0;
+    in-out property <float> reader-total-height: 400.0;
+    in-out property <float> reader-content-width: 800.0;
+    in-out property <[TileItem]> reader-tiles: [];
+    in-out property <float> reader-scroll-request: -1.0;
+    in-out property <length> reader-content-y: 0px;
+    in-out property <length> reader-view-height: 600px;
+
+    // History
+    in-out property <[HistoryRowItem]> history-items: [];
+
+    // Sources
+    in-out property <[SourceRowItem]> source-list: [];
+    in-out property <int> selected-source-idx: 0;
+    in-out property <string> source-form-id: "";
+    in-out property <string> source-form-name: "";
+    in-out property <string> source-form-kind: "";
+    in-out property <bool> source-form-is-local: false;
+    in-out property <bool> source-form-is-shinigami: false;
+    in-out property <bool> source-form-enabled: true;
+    in-out property <string> source-form-base-url: "";
+    in-out property <string> source-form-api-url: "";
+    in-out property <string> source-form-cookie: "";
+    in-out property <string> source-form-user-agent: "";
+    in-out property <string> source-local-dir: "";
+    in-out property <string> source-test-status: "";
+    in-out property <bool> source-test-is-error: false;
+    in-out property <bool> source-testing: false;
+    in-out property <string> source-banner-msg: "";
+    in-out property <string> extensions-dir-path: "";
+
+    // Settings
+    in-out property <int> settings-ram-budget-mb: 36;
+    in-out property <bool> settings-default-single-page: false;
+    in-out property <string> settings-status-msg: "";
+
+    // Callbacks
+    callback nav-selected(int);
+    callback toggle-theme();
+    callback library-filter-changed(string);
+    callback library-select-category(string);
+    callback library-prev-page();
+    callback library-next-page();
+    callback library-import-tachibk();
+    callback open-detail(string, string);
+
+    callback browse-select-source(string);
+    callback browse-set-mode(int);
+    callback browse-search(string);
+    callback browse-prev-page();
+    callback browse-next-page();
+    callback browse-retry();
+
+    callback detail-back();
+    callback detail-refresh();
+    callback detail-toggle-library();
+    callback detail-toggle-sort();
+    callback detail-start-cta();
+    callback detail-open-chapter(int);
+
+    callback reader-back();
+    callback reader-toggle-mode();
+    callback reader-toggle-fit();
+    callback reader-zoom-delta(int);
+    callback reader-zoom-reset();
+    callback reader-prev-chapter();
+    callback reader-next-chapter();
+    callback reader-page-step(int);
+    callback reader-scrolled(float, float, float);
+    callback reader-retry();
+
+    callback history-clear();
+
+    callback source-select(int);
+    callback source-save();
+    callback source-test();
+    callback source-reload-folder();
+    callback source-pick-local();
+
+    callback settings-set-theme(bool);
+    callback settings-set-default-mode(bool);
+    callback settings-set-ram-budget(int);
+    callback settings-clear-gpu();
+    callback settings-clear-disk();
+
+    changed reader-scroll-request => {
+        if root.reader-scroll-request >= 0.0 {
+            root.reader-content-y = -(root.reader-scroll-request * 1px);
+            root.reader-scroll-request = -1.0;
+        }
+    }
+
+    global-keys := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if root.active-view == 6 {
+                    root.reader-back();
+                    return accept;
+                }
+                if root.active-view == 5 {
+                    root.detail-back();
+                    return accept;
+                }
+            }
+            if root.active-view == 6 {
+                if event.text == "h" || event.text == "H" {
+                    root.reader-hud-visible = !root.reader-hud-visible;
+                    return accept;
+                }
+                if event.text == Key.DownArrow || event.text == "j" || event.text == " " {
+                    if root.reader-single-page {
+                        root.reader-page-step(1);
+                    } else {
+                        root.reader-content-y = Math.max(-Math.max(0px, (root.reader-total-height + 104.0) * 1px - root.reader-view-height), Math.min(0px, root.reader-content-y - 320px));
+                    }
+                    return accept;
+                }
+                if event.text == Key.UpArrow || event.text == "k" {
+                    if root.reader-single-page {
+                        root.reader-page-step(-1);
+                    } else {
+                        root.reader-content-y = Math.min(0px, root.reader-content-y + 320px);
+                    }
+                    return accept;
+                }
+                if event.text == Key.RightArrow || event.text == "d" {
+                    root.reader-page-step(1);
+                    return accept;
+                }
+                if event.text == Key.LeftArrow || event.text == "a" {
+                    root.reader-page-step(-1);
+                    return accept;
+                }
+                if event.text == "+" || event.text == "=" {
+                    root.reader-zoom-delta(15);
+                    return accept;
+                }
+                if event.text == "-" {
+                    root.reader-zoom-delta(-15);
+                    return accept;
+                }
+                if event.text == "0" {
+                    root.reader-zoom-reset();
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+                width: 100%;
+
+            // ==================== Liquid Glass Accent #1: Left Navigation Rail ====================
+            Rectangle {
+                width: root.sidebar-collapsed ? 66px : 224px;
+                background: Palette.sidebar-glass-bg;
+
+                animate width { duration: 200ms; easing: ease-out; }
+
+                // Top specular catchlight
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Palette.glass-sheen;
+                }
+
+                // Right hairline divider
+                Rectangle {
+                    x: parent.width - 1px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: Palette.border;
+                }
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        height: 36px;
+                        spacing: 8px;
+                        if !root.sidebar-collapsed: HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                Image {
+                                    width: 28px;
+                                    height: 28px;
+                                    source: @image-url("../assets/icon_sidebar.png");
+                                    image-fit: contain;
+                                    image-rendering: smooth;
+                                }
+                            }
+                            Text {
+                                text: "Komirs";
+                                color: Palette.text;
+                                font-size: 19px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                        Rectangle {
+                            width: 32px;
+                            height: 30px;
+                            border-radius: 15px;
+                            background: col-touch.has-hover ? Palette.glass-btn-hover : Palette.glass-btn-bg;
+                            border-width: col-scope.has-focus ? 1.5px : 1px;
+                            border-color: col-scope.has-focus ? Palette.accent : Palette.glass-btn-border;
+
+                            animate background, border-color { duration: 150ms; easing: ease-out; }
+
+                            col-scope := FocusScope {
+                                key-pressed(event) => {
+                                    if event.text == Key.Return || event.text == " " {
+                                        root.sidebar-collapsed = !root.sidebar-collapsed;
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                                col-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.sidebar-collapsed = !root.sidebar-collapsed; }
+                                }
+                            }
+
+                            KIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                name: root.sidebar-collapsed ? "chevron-right" : "chevron-left";
+                                icon-color: Palette.muted;
+                                size: 15px;
+                            }
+                        }
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 8px; }
+
+                    if !root.sidebar-collapsed: Text {
+                        vertical-stretch: 0;
+                        text: "NAVIGASI";
+                        color: Palette.muted;
+                        font-size: 10.5px;
+                        font-weight: 600;
+                        letter-spacing: 0.8px;
+                    }
+
+                    KNavItem {
+                        label: "Pustaka";
+                        icon-name: "library";
+                        collapsed: root.sidebar-collapsed;
+                        active: root.active-view == 0;
+                        clicked => { root.nav-selected(0); }
+                    }
+                    KNavItem {
+                        label: "Jelajah";
+                        icon-name: "browse";
+                        collapsed: root.sidebar-collapsed;
+                        active: root.active-view == 1;
+                        clicked => { root.nav-selected(1); }
+                    }
+                    KNavItem {
+                        label: "Riwayat";
+                        icon-name: "history";
+                        collapsed: root.sidebar-collapsed;
+                        active: root.active-view == 2;
+                        clicked => { root.nav-selected(2); }
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 6px; }
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border-subtle; }
+                    Rectangle { vertical-stretch: 0; height: 4px; }
+
+                    if !root.sidebar-collapsed: Text {
+                        vertical-stretch: 0;
+                        text: "SISTEM";
+                        color: Palette.muted;
+                        font-size: 10.5px;
+                        font-weight: 600;
+                        letter-spacing: 0.8px;
+                    }
+
+                    KNavItem {
+                        label: "Sumber";
+                        icon-name: "sources";
+                        collapsed: root.sidebar-collapsed;
+                        active: root.active-view == 3;
+                        clicked => { root.nav-selected(3); }
+                    }
+                    KNavItem {
+                        label: "Pengaturan";
+                        icon-name: "settings";
+                        collapsed: root.sidebar-collapsed;
+                        active: root.active-view == 4;
+                        clicked => { root.nav-selected(4); }
+                    }
+
+                    Rectangle { vertical-stretch: 1; }
+
+                    // Theme Toggle Button with Sun/Moon Icon
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: th-touch.has-hover ? Palette.glass-btn-hover : Palette.glass-btn-bg;
+                        border-width: th-scope.has-focus ? 1.5px : 1px;
+                        border-color: th-scope.has-focus ? Palette.accent : Palette.glass-btn-border;
+
+                        animate background, border-color { duration: 150ms; easing: ease-out; }
+
+                        th-scope := FocusScope {
+                            key-pressed(event) => {
+                                if event.text == Key.Return || event.text == " " {
+                                    root.toggle-theme();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                            th-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.toggle-theme(); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: root.sidebar-collapsed ? 0px : 10px;
+                            padding-right: root.sidebar-collapsed ? 0px : 10px;
+                            spacing: 8px;
+                            alignment: root.sidebar-collapsed ? center : start;
+
+                            VerticalLayout {
+                                alignment: center;
+                                KIcon {
+                                    name: Palette.dark-mode ? "sun" : "moon";
+                                    icon-color: Palette.text;
+                                    size: 15px;
+                                }
+                            }
+                            if !root.sidebar-collapsed: Text {
+                                text: Palette.dark-mode ? "Mode Terang" : "Mode Gelap";
+                                color: Palette.text;
+                                font-size: 12.5px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Live Win32 RAM & Tile Telemetry Pill
+                    Rectangle {
+                        vertical-stretch: 0;
+                        background: Palette.card-glass-bg;
+                        border-radius: 12px;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        height: root.sidebar-collapsed ? 30px : 52px;
+
+                        VerticalLayout {
+                            padding: 7px;
+                            spacing: 2px;
+                            Text {
+                                text: root.sidebar-collapsed ? "RAM" : root.ram-ws-text;
+                                color: Palette.text;
+                                font-size: 11.5px;
+                                font-weight: 600;
+                                horizontal-alignment: root.sidebar-collapsed ? center : left;
+                            }
+                            if !root.sidebar-collapsed: Text {
+                                text: root.tile-cache-text;
+                                color: Palette.muted;
+                                font-size: 10.5px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ==================== Main Content Workspace ====================
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Palette.canvas-bg;
+                clip: true;
+
+                // ---------- VIEW 0: LIBRARY ----------
+                if root.active-view == 0: VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 10px;
+                        Text {
+                            text: "Pustaka Komik";
+                            color: Palette.text;
+                            font-size: 23px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.library-filtered-count == root.library-total-count
+                                ? (root.library-total-count + " judul tersimpan")
+                                : (root.library-filtered-count + " / " + root.library-total-count + " judul");
+                            color: Palette.muted;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        KInput {
+                            text <=> root.library-filter;
+                            placeholder: "Saring judul di pustaka...";
+                            input-width: 230px;
+                            edited(val) => { root.library-filter-changed(val); }
+                        }
+                        KButton {
+                            label: "Impor .tachibk";
+                            clicked => { root.library-import-tachibk(); }
+                        }
+                    }
+
+                    if root.library-import-msg != "": Text {
+                        vertical-stretch: 0;
+                        text: root.library-import-msg;
+                        color: Palette.accent;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border; }
+
+                    if root.library-categories.length > 0 || root.library-total-pages > 1: HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 6px;
+
+                        if root.library-categories.length > 0: KButton {
+                            label: "Semua";
+                            min-h: 28px;
+                            active: root.library-category == "";
+                            clicked => { root.library-select-category(""); }
+                        }
+                        for cat in root.library-categories: KButton {
+                            label: cat;
+                            min-h: 28px;
+                            active: root.library-category == cat;
+                            clicked => { root.library-select-category(cat); }
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        if root.library-total-pages > 1: HorizontalLayout {
+                            spacing: 6px;
+                            KButton {
+                                label: "Sebelumnya";
+                                min-h: 28px;
+                                enabled: root.library-page > 1;
+                                clicked => { root.library-prev-page(); }
+                            }
+                            Text {
+                                text: "Hal. " + root.library-page + " / " + root.library-total-pages;
+                                color: Palette.text;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            KButton {
+                                label: "Berikutnya";
+                                min-h: 28px;
+                                enabled: root.library-page < root.library-total-pages;
+                                clicked => { root.library-next-page(); }
+                            }
+                        }
+                    }
+
+                    // Real Spotlight Card (only shown when real reading history exists)
+                    if root.has-spotlight: Rectangle {
+                        vertical-stretch: 0;
+                        height: 112px;
+                        background: Palette.card-glass-bg;
+                        border-radius: 16px;
+                        border-width: 1px;
+                        border-color: spot-touch.has-hover ? Palette.accent : Palette.glass-border;
+                        drop-shadow-blur: 14px;
+                        drop-shadow-offset-y: 4px;
+                        drop-shadow-color: Palette.shadow;
+
+                        Rectangle {
+                            x: 16px;
+                            y: 0px;
+                            width: parent.width - 32px;
+                            height: 1px;
+                            background: Palette.glass-sheen;
+                        }
+
+                        spot-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.open-detail(root.spotlight-source-id, root.spotlight-manga-id); }
+                        }
+
+                        HorizontalLayout {
+                            padding: 12px;
+                            padding-left: 16px;
+                            spacing: 14px;
+
+                            Rectangle {
+                                width: 64px;
+                                height: 88px;
+                                border-radius: 8px;
+                                background: Palette.media-frame;
+                                clip: true;
+                                if root.spotlight-has-cover: Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: root.spotlight-cover;
+                                    image-fit: cover;
+                                    image-rendering: smooth;
+                                }
+                                if !root.spotlight-has-cover: Text {
+                                    text: "Baca";
+                                    color: #CBD5E1;
+                                    font-size: 11px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    width: 100%;
+                                    height: 100%;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 4px;
+                                Text {
+                                    text: "\u{2726} TERAKHIR DIBACA";
+                                    color: Palette.accent;
+                                    font-size: 10.5px;
+                                    font-weight: 700;
+                                    letter-spacing: 0.7px;
+                                }
+                                Text {
+                                    text: root.spotlight-title;
+                                    color: Palette.text;
+                                    font-size: 16px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.spotlight-chapter + "  |  Halaman " + root.spotlight-page + "  |  Sumber: " + root.spotlight-source-id;
+                                    color: Palette.muted;
+                                    font-size: 12.5px;
+                                    overflow: elide;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                KButton {
+                                    label: "Buka & Lanjutkan ->";
+                                    primary: true;
+                                    clicked => { root.open-detail(root.spotlight-source-id, root.spotlight-manga-id); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.library-total-count == 0: Rectangle {
+                        vertical-stretch: 0;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        height: 152px;
+
+                        VerticalLayout {
+                            padding: 24px;
+                            spacing: 8px;
+                            Text {
+                                text: "Pustaka masih kosong.";
+                                color: Palette.text;
+                                font-size: 16px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: "Cari komik dari Shinigami, VoraToon, atau folder lokal lewat tab Jelajah lalu simpan ke Pustaka.";
+                                color: Palette.muted;
+                                font-size: 13.5px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                KButton {
+                                    label: "Buka Jelajah Komik";
+                                    primary: true;
+                                    clicked => { root.nav-selected(1); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.library-total-count > 0 && root.library-items.length == 0: Text {
+                        vertical-stretch: 0;
+                        text: "Tidak ada komik di pustaka yang cocok dengan kata kunci filter.";
+                        color: Palette.muted;
+                        font-size: 13.5px;
+                    }
+
+                    if root.library-items.length > 0: lib-flick := Flickable {
+                        vertical-stretch: 1;
+                        property <int> cols: Math.max(1, Math.floor((self.width - 4px) / 188px));
+                        content-width: self.width;
+                        content-height: Math.ceil(root.library-items.length / cols) * 294px;
+
+                        for item[idx] in root.library-items: KMangaCard {
+                            x: (idx - Math.floor(idx / cols) * cols) * 188px;
+                            y: Math.floor(idx / cols) * 294px;
+                            title: item.title;
+                            subtitle: item.subtitle;
+                            badge-text: item.badge-text;
+                            cover: item.cover;
+                            has-cover: item.has-cover;
+                            clicked => { root.open-detail(item.source-id, item.manga-id); }
+                        }
+                    }
+
+                    if root.library-items.length == 0: Rectangle { vertical-stretch: 1; }
+                }
+
+                // ---------- VIEW 1: BROWSE ----------
+                if root.active-view == 1: VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 8px;
+                        Text {
+                            text: "Jelajah Sumber";
+                            color: Palette.text;
+                            font-size: 23px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { width: 8px; }
+                        for src in root.enabled-sources: KButton {
+                            label: src.name;
+                            active: root.browse-source-id == src.id;
+                            clicked => { root.browse-select-source(src.id); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 8px;
+                        KButton {
+                            label: "Populer";
+                            active: root.browse-mode == 0;
+                            clicked => { root.browse-set-mode(0); }
+                        }
+                        KButton {
+                            label: "Terbaru";
+                            active: root.browse-mode == 1;
+                            clicked => { root.browse-set-mode(1); }
+                        }
+                        Rectangle { width: 8px; }
+                        KInput {
+                            text <=> root.browse-query;
+                            placeholder: "Cari judul komik...";
+                            input-width: 248px;
+                            accepted(q) => { root.browse-search(q); }
+                        }
+                        KButton {
+                            label: "Cari";
+                            clicked => { root.browse-search(root.browse-query); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.browse-status == 2: HorizontalLayout {
+                            spacing: 6px;
+                            KButton {
+                                label: "Sebelumnya";
+                                enabled: root.browse-page > 1;
+                                clicked => { root.browse-prev-page(); }
+                            }
+                            Text {
+                                text: "Hal. " + root.browse-page;
+                                color: Palette.text;
+                                font-size: 13px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            KButton {
+                                label: "Berikutnya";
+                                enabled: root.browse-has-next;
+                                clicked => { root.browse-next-page(); }
+                            }
+                        }
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border; }
+
+                    if root.browse-status == 1: Rectangle {
+                        vertical-stretch: 0;
+                        height: 60px;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            Text {
+                                text: "Memuat katalog komik dari sumber...";
+                                color: Palette.muted;
+                                font-size: 13.5px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    if root.browse-status == 3: Rectangle {
+                        vertical-stretch: 0;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.error;
+                        height: 152px;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 8px;
+                            Text {
+                                text: "Gagal memuat katalog komik";
+                                color: Palette.error;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: root.browse-error;
+                                color: Palette.text;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                KButton {
+                                    label: "Coba Lagi";
+                                    primary: true;
+                                    clicked => { root.browse-retry(); }
+                                }
+                                KButton {
+                                    label: "Atur Domain / Cookie di Sumber";
+                                    clicked => { root.nav-selected(3); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.browse-status == 2 && root.browse-items.length == 0: Rectangle {
+                        vertical-stretch: 0;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        height: 104px;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 6px;
+                            Text {
+                                text: "Tidak ada komik ditemukan pada halaman ini.";
+                                color: Palette.text;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: "Coba ubah kata kunci pencarian, pilih sumber lain, atau periksa folder komik lokal.";
+                                color: Palette.muted;
+                                font-size: 13px;
+                            }
+                        }
+                    }
+
+                    if root.browse-status == 2 && root.browse-items.length > 0: br-flick := Flickable {
+                        vertical-stretch: 1;
+                        property <int> cols: Math.max(1, Math.floor((self.width - 4px) / 188px));
+                        content-width: self.width;
+                        content-height: Math.ceil(root.browse-items.length / cols) * 294px;
+
+                        for item[idx] in root.browse-items: KMangaCard {
+                            x: (idx - Math.floor(idx / cols) * cols) * 188px;
+                            y: Math.floor(idx / cols) * 294px;
+                            title: item.title;
+                            subtitle: item.subtitle;
+                            badge-text: item.badge-text;
+                            cover: item.cover;
+                            has-cover: item.has-cover;
+                            clicked => { root.open-detail(item.source-id, item.manga-id); }
+                        }
+                    }
+
+                    if !(root.browse-status == 2 && root.browse-items.length > 0): Rectangle { vertical-stretch: 1; }
+                }
+
+                // ---------- VIEW 2: HISTORY ----------
+                if root.active-view == 2: VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        Text {
+                            text: "Riwayat Baca";
+                            color: Palette.text;
+                            font-size: 23px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.history-items.length > 0: KButton {
+                            label: "Hapus Semua Riwayat";
+                            clicked => { root.history-clear(); }
+                        }
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border; }
+
+                    if root.history-items.length == 0: Rectangle {
+                        vertical-stretch: 0;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        height: 146px;
+                        VerticalLayout {
+                            padding: 22px;
+                            spacing: 8px;
+                            Text {
+                                text: "Belum ada riwayat baca.";
+                                color: Palette.text;
+                                font-size: 16px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: "Setiap chapter yang Anda buka akan tercatat otomatis di sini agar mudah dilanjutkan.";
+                                color: Palette.muted;
+                                font-size: 13px;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                KButton {
+                                    label: "Jelajahi Komik";
+                                    primary: true;
+                                    clicked => { root.nav-selected(1); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.history-items.length > 0: Flickable {
+                        vertical-stretch: 1;
+                        content-width: self.width;
+                        content-height: root.history-items.length * 72px;
+
+                        for row[idx] in root.history-items: Rectangle {
+                            x: 0px;
+                            y: idx * 72px;
+                            width: parent.width;
+                            height: 64px;
+                            background: hrow-touch.has-hover ? Palette.card-glass-hover : Palette.card-glass-bg;
+                            border-radius: 12px;
+                            border-width: 1px;
+                            border-color: hrow-touch.has-hover ? Palette.accent : Palette.glass-border;
+
+                            hrow-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-detail(row.source-id, row.manga-id); }
+                            }
+
+                            HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                padding-top: 10px;
+                                padding-bottom: 10px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 3px;
+                                    Text {
+                                        text: row.manga-title;
+                                        color: Palette.text;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: row.chapter-name + "  |  Halaman " + row.page-number + "  |  Sumber: " + row.source-id + "  |  " + row.read-at;
+                                        color: Palette.muted;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    KButton {
+                                        label: "Buka Detail";
+                                        primary: true;
+                                        clicked => { root.open-detail(row.source-id, row.manga-id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.history-items.length == 0: Rectangle { vertical-stretch: 1; }
+                }
+
+                // ---------- VIEW 3: SOURCES ----------
+                if root.active-view == 3: VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        Text {
+                            text: "Sumber & Ekstensi";
+                            color: Palette.text;
+                            font-size: 23px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        KButton {
+                            label: "Muat Ulang Folder extensions/";
+                            clicked => { root.source-reload-folder(); }
+                        }
+                    }
+
+                    Text {
+                        vertical-stretch: 0;
+                        text: "Lokasi ekstensi TOML: " + root.extensions-dir-path;
+                        color: Palette.muted;
+                        font-size: 12.5px;
+                    }
+
+                    if root.source-banner-msg != "": Text {
+                        vertical-stretch: 0;
+                        text: root.source-banner-msg;
+                        color: Palette.accent;
+                        font-size: 12.5px;
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border; }
+
+                    HorizontalLayout {
+                        vertical-stretch: 1;
+                        spacing: 14px;
+
+                        // Left source list
+                        Rectangle {
+                            width: 248px;
+                            background: Palette.card-glass-bg;
+                            border-radius: 14px;
+                            border-width: 1px;
+                            border-color: Palette.glass-border;
+
+                            Flickable {
+                                content-width: self.width;
+                                content-height: root.source-list.length * 60px + 12px;
+
+                                for src[idx] in root.source-list: Rectangle {
+                                    x: 6px;
+                                    y: 6px + idx * 58px;
+                                    width: parent.width - 12px;
+                                    height: 52px;
+                                    border-radius: 10px;
+                                    background: root.selected-source-idx == idx ? Palette.card-glass-hover : Palette.card-glass-bg;
+                                    border-width: 1px;
+                                    border-color: root.selected-source-idx == idx ? Palette.accent : Palette.glass-border;
+
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.source-select(idx); }
+                                    }
+
+                                    HorizontalLayout {
+                                        padding: 10px;
+                                        spacing: 8px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 8px;
+                                                height: 8px;
+                                                border-radius: 4px;
+                                                background: src.enabled ? Palette.accent : Palette.muted;
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text {
+                                                text: src.name + (src.enabled ? "" : " (Nonaktif)");
+                                                color: Palette.text;
+                                                font-size: 13px;
+                                                font-weight: 600;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: src.id + " | " + src.kind-label;
+                                                color: Palette.muted;
+                                                font-size: 11px;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right source editor
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            background: Palette.card-glass-bg;
+                            border-radius: 14px;
+                            border-width: 1px;
+                            border-color: Palette.glass-border;
+
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 10px;
+                                alignment: start;
+
+                                HorizontalLayout {
+                                    Text {
+                                        text: root.source-form-name + " [" + root.source-form-id + "]";
+                                        color: Palette.text;
+                                        font-size: 16.5px;
+                                        font-weight: 600;
+                                        horizontal-stretch: 1;
+                                        vertical-alignment: center;
+                                    }
+                                    KButton {
+                                        label: root.source-form-enabled ? "Status: Aktif" : "Status: Nonaktif";
+                                        active: root.source-form-enabled;
+                                        clicked => { root.source-form-enabled = !root.source-form-enabled; }
+                                    }
+                                }
+
+                                Text {
+                                    text: "Tipe: " + root.source-form-kind;
+                                    color: Palette.muted;
+                                    font-size: 12.5px;
+                                }
+
+                                if root.source-form-is-local: VerticalLayout {
+                                    spacing: 8px;
+                                    Text { text: "Folder Komik Lokal:"; color: Palette.muted; font-size: 12.5px; }
+                                    Text { text: root.source-local-dir; color: Palette.text; font-size: 13px; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        KButton {
+                                            label: "Pilih Folder Lokal...";
+                                            clicked => { root.source-pick-local(); }
+                                        }
+                                    }
+                                }
+
+                                if !root.source-form-is-local: VerticalLayout {
+                                    spacing: 8px;
+                                    Text { text: "Base URL:"; color: Palette.muted; font-size: 12.5px; }
+                                    KInput { text <=> root.source-form-base-url; input-width: 480px; }
+
+                                    if root.source-form-is-shinigami: VerticalLayout {
+                                        spacing: 6px;
+                                        Text { text: "API URL:"; color: Palette.muted; font-size: 12.5px; }
+                                        KInput { text <=> root.source-form-api-url; input-width: 480px; }
+                                    }
+
+                                    Text { text: "Cookie (opsional):"; color: Palette.muted; font-size: 12.5px; }
+                                    KInput {
+                                        text <=> root.source-form-cookie;
+                                        placeholder: "Tempel cookie sesi browser jika situs meminta verifikasi";
+                                        input-width: 480px;
+                                    }
+
+                                    Text { text: "User-Agent (opsional):"; color: Palette.muted; font-size: 12.5px; }
+                                    KInput {
+                                        text <=> root.source-form-user-agent;
+                                        placeholder: "Kosongkan untuk memakai User-Agent default";
+                                        input-width: 480px;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    KButton {
+                                        label: "Simpan & Terapkan";
+                                        primary: true;
+                                        clicked => { root.source-save(); }
+                                    }
+                                    KButton {
+                                        label: root.source-testing ? "Menguji..." : "Uji Koneksi";
+                                        enabled: !root.source-testing;
+                                        clicked => { root.source-test(); }
+                                    }
+                                }
+
+                                if root.source-test-status != "": Text {
+                                    text: root.source-test-status;
+                                    color: root.source-test-is-error ? Palette.error : Palette.text;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------- VIEW 4: SETTINGS ----------
+                if root.active-view == 4: VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    Text {
+                        vertical-stretch: 0;
+                        text: "Pengaturan & Memori";
+                        color: Palette.text;
+                        font-size: 23px;
+                        font-weight: 700;
+                    }
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border; }
+
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-width: self.width;
+                        content-height: 580px;
+
+                        VerticalLayout {
+                            spacing: 12px;
+
+                            Rectangle {
+                                background: Palette.card-glass-bg;
+                                border-radius: 14px;
+                                border-width: 1px;
+                                border-color: Palette.glass-border;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 10px;
+                                    Text { text: "Tampilan & Mode Baca"; color: Palette.text; font-size: 15.5px; font-weight: 600; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text { text: "Tema Antarmuka:"; color: Palette.muted; vertical-alignment: center; }
+                                        KButton {
+                                            label: "Dark Frost";
+                                            active: Palette.dark-mode;
+                                            clicked => { root.settings-set-theme(true); }
+                                        }
+                                        KButton {
+                                            label: "NOVA GLASS (Terang)";
+                                            active: !Palette.dark-mode;
+                                            clicked => { root.settings-set-theme(false); }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text { text: "Mode Baca Default:"; color: Palette.muted; vertical-alignment: center; }
+                                        KButton {
+                                            label: "Gulir Vertikal (Webtoon)";
+                                            active: !root.settings-default-single-page;
+                                            clicked => { root.settings-set-default-mode(false); }
+                                        }
+                                        KButton {
+                                            label: "Halaman Tunggal";
+                                            active: root.settings-default-single-page;
+                                            clicked => { root.settings-set-default-mode(true); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                background: Palette.card-glass-bg;
+                                border-radius: 14px;
+                                border-width: 1px;
+                                border-color: Palette.glass-border;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 8px;
+                                    Text { text: "Penggunaan RAM & Cache (Software Renderer)"; color: Palette.text; font-size: 15.5px; font-weight: 600; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text { text: "Batas Memori Tile:"; color: Palette.muted; vertical-alignment: center; }
+                                        for mb in [16, 24, 36, 48, 64, 96, 128]: KButton {
+                                            label: mb + " MB";
+                                            active: root.settings-ram-budget-mb == mb;
+                                            min-w: 58px;
+                                            clicked => { root.settings-set-ram-budget(mb); }
+                                        }
+                                    }
+                                    Text { text: root.ram-ws-text + "  |  " + root.ram-priv-text; color: Palette.text; font-size: 13px; }
+                                    Text { text: root.tile-cache-text + "  |  " + root.cover-cache-text; color: Palette.muted; font-size: 12px; }
+                                    Text { text: root.disk-cache-text; color: Palette.muted; font-size: 12px; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: start;
+                                        KButton {
+                                            label: "Impor Backup Mihon (.tachibk)...";
+                                            primary: true;
+                                            clicked => { root.library-import-tachibk(); }
+                                        }
+                                        KButton {
+                                            label: "Bebaskan Cache Gambar RAM";
+                                            clicked => { root.settings-clear-gpu(); }
+                                        }
+                                        KButton {
+                                            label: "Hapus Cache Disk";
+                                            clicked => { root.settings-clear-disk(); }
+                                        }
+                                    }
+                                    if root.settings-status-msg != "": Text {
+                                        text: root.settings-status-msg;
+                                        color: Palette.accent;
+                                        font-size: 12.5px;
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                background: Palette.card-glass-bg;
+                                border-radius: 14px;
+                                border-width: 1px;
+                                border-color: Palette.glass-border;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 5px;
+                                    Text { text: "Pintasan Papan Ketik (Pembaca)"; color: Palette.text; font-size: 15.5px; font-weight: 600; }
+                                    Text { text: "Esc : Kembali ke detail komik"; color: Palette.muted; font-size: 12.5px; }
+                                    Text { text: "H : Sembunyikan atau tampilkan HUD Liquid Glass pembaca"; color: Palette.muted; font-size: 12.5px; }
+                                    Text { text: "Panah Bawah / Spasi / J : Gulir turun atau halaman berikutnya"; color: Palette.muted; font-size: 12.5px; }
+                                    Text { text: "Panah Atas / K : Gulir naik atau halaman sebelumnya"; color: Palette.muted; font-size: 12.5px; }
+                                    Text { text: "Panah Kiri / Kanan : Halaman sebelumnya / berikutnya"; color: Palette.muted; font-size: 12.5px; }
+                                    Text { text: "+ / - / 0 : Perbesar, perkecil, atau reset zoom 100%"; color: Palette.muted; font-size: 12.5px; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------- VIEW 5: DETAIL ----------
+                if root.active-view == 5: VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 8px;
+                        alignment: start;
+                        KButton {
+                            label: "Kembali (Esc)";
+                            clicked => { root.detail-back(); }
+                        }
+                        KButton {
+                            label: "Segarkan Chapter";
+                            clicked => { root.detail-refresh(); }
+                        }
+                    }
+
+                    Rectangle { vertical-stretch: 0; height: 1px; background: Palette.border; }
+
+                    if root.detail-status == 1: Text {
+                        vertical-stretch: 0;
+                        text: "Memuat detail komik dan daftar chapter...";
+                        color: Palette.muted;
+                        font-size: 13.5px;
+                    }
+
+                    if root.detail-status == 3: Rectangle {
+                        vertical-stretch: 0;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.error;
+                        height: 132px;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 8px;
+                            Text { text: "Gagal memuat detail komik"; color: Palette.error; font-weight: 600; }
+                            Text { text: root.detail-error; color: Palette.text; font-size: 13px; wrap: word-wrap; }
+                            HorizontalLayout {
+                                alignment: start;
+                                KButton {
+                                    label: "Coba Lagi";
+                                    primary: true;
+                                    clicked => { root.detail-refresh(); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.detail-status == 2: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 14px;
+
+                        Rectangle {
+                            vertical-stretch: 0;
+                            height: 252px;
+                            background: Palette.card-glass-bg;
+                            border-radius: 16px;
+                            border-width: 1px;
+                            border-color: Palette.glass-border;
+
+                            HorizontalLayout {
+                                padding: 14px;
+                                spacing: 18px;
+
+                                Rectangle {
+                                    width: 160px;
+                                    height: 224px;
+                                    background: Palette.media-frame;
+                                    border-radius: 10px;
+                                    border-width: 1px;
+                                    border-color: Palette.glass-border;
+                                    drop-shadow-blur: 12px;
+                                    drop-shadow-offset-y: 4px;
+                                    drop-shadow-color: Palette.shadow;
+                                    clip: true;
+
+                                    if root.detail-has-cover: Image {
+                                        width: 100%;
+                                        height: 100%;
+                                        source: root.detail-cover;
+                                        image-fit: cover;
+                                        image-rendering: smooth;
+                                    }
+                                    if !root.detail-has-cover: Text {
+                                        text: "Sampul";
+                                        color: Palette.muted;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        width: 100%;
+                                        height: 100%;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+                                    Text {
+                                        text: root.detail-title;
+                                        color: Palette.text;
+                                        font-size: 22px;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: root.detail-meta;
+                                        color: Palette.muted;
+                                        font-size: 13px;
+                                    }
+                                    if root.detail-genres != "": Text {
+                                        text: "Genre: " + root.detail-genres;
+                                        color: Palette.text;
+                                        font-size: 12.5px;
+                                        overflow: elide;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: start;
+                                        if root.detail-has-cta: KButton {
+                                            label: root.detail-cta-label;
+                                            primary: true;
+                                            clicked => { root.detail-start-cta(); }
+                                        }
+                                        KButton {
+                                            label: root.detail-in-library ? "Hapus dari Pustaka" : "Simpan ke Pustaka";
+                                            clicked => { root.detail-toggle-library(); }
+                                        }
+                                    }
+                                    Flickable {
+                                        vertical-stretch: 1;
+                                        content-width: self.width;
+                                        content-height: desc-txt.preferred-height;
+                                        desc-txt := Text {
+                                            width: parent.width;
+                                            text: root.detail-description;
+                                            color: Palette.muted;
+                                            font-size: 12.5px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            vertical-stretch: 0;
+                            Text {
+                                text: "Daftar Chapter (" + root.detail-chapters.length + ")";
+                                color: Palette.text;
+                                font-size: 16px;
+                                font-weight: 600;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+                            KButton {
+                                label: root.detail-sort-newest ? "Urutan: Terbaru" : "Urutan: Terlama";
+                                clicked => { root.detail-toggle-sort(); }
+                            }
+                        }
+
+                        if root.detail-chapters.length == 0: Text {
+                            vertical-stretch: 0;
+                            text: "Belum ada chapter yang tersedia untuk komik ini.";
+                            color: Palette.muted;
+                        }
+
+                        if root.detail-chapters.length > 0: Flickable {
+                            vertical-stretch: 1;
+                            content-width: self.width;
+                            content-height: root.detail-chapters.length * 44px;
+
+                            for ch[idx] in root.detail-chapters: Rectangle {
+                                x: 0px;
+                                y: idx * 44px;
+                                width: parent.width;
+                                height: 38px;
+                                border-radius: 10px;
+                                background: ch.is-last-read ? Palette.card-glass-hover : (ch-touch.has-hover ? Palette.card-glass-hover : Palette.card-glass-bg);
+                                border-width: 1px;
+                                border-color: ch.is-last-read ? Palette.accent : (ch-touch.has-hover ? Palette.accent : Palette.glass-border);
+
+                                ch-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.detail-open-chapter(ch.chapter-index); }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    Text {
+                                        text: ch.is-last-read ? ch.name + " (Terakhir dibaca)" : ch.name;
+                                        color: ch.is-last-read ? Palette.accent : Palette.text;
+                                        font-size: 13.5px;
+                                        font-weight: ch.is-last-read ? 600 : 400;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: ch.published-at;
+                                        color: Palette.muted;
+                                        font-size: 11.5px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.detail-status != 2: Rectangle { vertical-stretch: 1; }
+                }
+
+                // ---------- VIEW 6: FULL-BLEED READER + FLOATING LIQUID GLASS HUD ----------
+                if root.active-view == 6: Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    background: Palette.canvas-bg;
+                    clip: true;
+
+                    // Full-bleed comic canvas scrolls cleanly underneath the floating Liquid Glass HUD
+                    if root.reader-status == 2: reader-flick := Flickable {
+                        width: 100%;
+                        height: 100%;
+                        content-width: self.width;
+                        content-height: (root.reader-total-height + 104.0) * 1px;
+                        content-y <=> root.reader-content-y;
+
+                        changed content-y => {
+                            root.reader-scrolled(-self.content-y / 1px, self.height / 1px, self.width / 1px);
+                        }
+                        changed height => {
+                            root.reader-view-height = self.height;
+                            root.reader-scrolled(-self.content-y / 1px, self.height / 1px, self.width / 1px);
+                        }
+                        changed width => {
+                            root.reader-scrolled(-self.content-y / 1px, self.height / 1px, self.width / 1px);
+                        }
+
+                        for tile in root.reader-tiles: Rectangle {
+                            x: Math.max(0px, (parent.width - tile.width * 1px) / 2);
+                            y: (tile.y-offset + 74.0) * 1px;
+                            width: tile.width * 1px;
+                            height: tile.height * 1px;
+                            background: tile.loaded ? transparent : Palette.surface;
+
+                            if tile.loaded: Image {
+                                width: 100%;
+                                height: 100%;
+                                source: tile.image;
+                                image-fit: fill;
+                                image-rendering: smooth;
+                            }
+                            if !tile.loaded && tile.error-text != "": Text {
+                                width: 100%;
+                                height: 100%;
+                                text: "Halaman " + (tile.page-index + 1) + " gagal: " + tile.error-text;
+                                color: Palette.error;
+                                font-size: 12.5px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            if !tile.loaded && tile.error-text == "": Text {
+                                width: 100%;
+                                height: 100%;
+                                text: tile.loading ? ("Memuat halaman " + (tile.page-index + 1) + " (bagian " + (tile.tile-index + 1) + ")...") : ("Halaman " + (tile.page-index + 1));
+                                color: Palette.muted;
+                                font-size: 12.5px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    if root.reader-status == 1: Text {
+                        x: 24px;
+                        y: 84px;
+                        text: "Memuat daftar halaman chapter...";
+                        color: Palette.muted;
+                        font-size: 13.5px;
+                    }
+
+                    if root.reader-status == 3: Rectangle {
+                        x: 24px;
+                        y: 84px;
+                        width: parent.width - 48px;
+                        height: 146px;
+                        background: Palette.card-glass-bg;
+                        border-radius: 14px;
+                        border-width: 1px;
+                        border-color: Palette.error;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 8px;
+                            Text { text: "Gagal memuat halaman chapter"; color: Palette.error; font-weight: 600; }
+                            Text { text: root.reader-error; color: Palette.text; font-size: 13px; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                KButton {
+                                    label: "Muat Ulang Chapter";
+                                    primary: true;
+                                    clicked => { root.reader-retry(); }
+                                }
+                                KButton {
+                                    label: "Buka Pengaturan Sumber";
+                                    clicked => { root.nav-selected(3); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Liquid Glass Accent #2: Floating Top HUD (slides cleanly with H key or button)
+                    Rectangle {
+                        x: 16px;
+                        y: root.reader-hud-visible ? 12px : -64px;
+                        width: parent.width - 32px;
+                        height: 50px;
+                        opacity: root.reader-hud-visible ? 1.0 : 0.0;
+                        border-radius: 16px;
+                        background: Palette.glass-bg;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        drop-shadow-blur: 16px;
+                        drop-shadow-offset-y: 6px;
+                        drop-shadow-color: Palette.shadow;
+                        clip: true;
+
+                        animate y, opacity { duration: 180ms; easing: ease-out; }
+
+                        // Top inner specular light catch
+                        Rectangle {
+                            x: 14px;
+                            y: 0px;
+                            width: parent.width - 28px;
+                            height: 1px;
+                            background: Palette.glass-sheen;
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            padding-bottom: 2px;
+                            spacing: 6px;
+
+                            KGlassButton {
+                                label: "Kembali (Esc)";
+                                clicked => { root.reader-back(); }
+                            }
+                            Text {
+                                text: root.reader-header;
+                                color: Palette.text;
+                                font-size: 13.5px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            KGlassButton {
+                                label: root.reader-fit-width ? "Lebar: Penuh" : "Lebar: Asli";
+                                clicked => { root.reader-toggle-fit(); }
+                            }
+                            KGlassButton {
+                                label: root.reader-single-page ? "Mode: Tunggal" : "Mode: Webtoon";
+                                clicked => { root.reader-toggle-mode(); }
+                            }
+                            KGlassButton {
+                                label: "-";
+                                min-w: 30px;
+                                clicked => { root.reader-zoom-delta(-15); }
+                            }
+                            KGlassButton {
+                                label: root.reader-zoom-pct + "%";
+                                min-w: 50px;
+                                clicked => { root.reader-zoom-reset(); }
+                            }
+                            KGlassButton {
+                                label: "+";
+                                min-w: 30px;
+                                clicked => { root.reader-zoom-delta(15); }
+                            }
+                            KGlassButton {
+                                label: "Ch Prev";
+                                enabled: root.reader-has-prev-ch;
+                                clicked => { root.reader-prev-chapter(); }
+                            }
+                            KGlassButton {
+                                label: "Ch Next";
+                                enabled: root.reader-has-next-ch;
+                                clicked => { root.reader-next-chapter(); }
+                            }
+                            KGlassButton {
+                                label: "HUD (H)";
+                                min-w: 64px;
+                                clicked => { root.reader-hud-visible = false; }
+                            }
+                        }
+
+                        // Integrated 2px NOVA GLASS gradient reading progress bar along bottom edge of HUD
+                        if root.reader-status == 2 && root.reader-total-pages > 0: Rectangle {
+                            x: 12px;
+                            y: parent.height - 3px;
+                            width: parent.width - 24px;
+                            height: 2px;
+                            border-radius: 1px;
+                            background: Palette.border-subtle;
+
+                            Rectangle {
+                                x: 0px;
+                                y: 0px;
+                                height: 2px;
+                                border-radius: 1px;
+                                background: Palette.progress-gradient;
+                                width: parent.width * ((root.reader-current-page + 1) / root.reader-total-pages);
+
+                                animate width { duration: 180ms; easing: ease-out; }
+                            }
+                        }
+                    }
+
+                    // Restore-HUD pill when user hides HUD (R-26: interactive & reversible)
+                    if !root.reader-hud-visible: Rectangle {
+                        x: parent.width - 144px;
+                        y: 12px;
+                        width: 128px;
+                        height: 30px;
+                        border-radius: 15px;
+                        background: Palette.glass-bg;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        opacity: 0.94;
+
+                        KButton {
+                            width: 100%;
+                            height: 100%;
+                            label: "Tampilkan HUD (H)";
+                            clicked => { root.reader-hud-visible = true; }
+                        }
+                    }
+
+                    // Compact glass bottom-right status & single-page controls
+                    if root.reader-status == 2 && root.reader-total-pages > 0: Rectangle {
+                        x: parent.width - self.width - 18px;
+                        y: parent.height - self.height - 14px;
+                        width: status-row.preferred-width + 20px;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: Palette.glass-bg;
+                        border-width: 1px;
+                        border-color: Palette.glass-border;
+                        opacity: 0.95;
+
+                        status-row := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+                            Text {
+                                text: "Hal. " + (root.reader-current-page + 1) + " / " + root.reader-total-pages + "  |  " + root.tile-cache-text;
+                                color: Palette.muted;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            if root.reader-single-page: HorizontalLayout {
+                                spacing: 4px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    KButton {
+                                        label: "Prev";
+                                        min-h: 24px;
+                                        min-w: 48px;
+                                        enabled: root.reader-current-page > 0;
+                                        clicked => { root.reader-page-step(-1); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    KButton {
+                                        label: "Next";
+                                        min-h: 24px;
+                                        min-w: 48px;
+                                        enabled: root.reader-current-page + 1 < root.reader-total-pages;
+                                        clicked => { root.reader-page-step(1); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+            // ==================== Bottom Copyright Footer ====================
+            Rectangle {
+                vertical-stretch: 0;
+                height: 24px;
+                background: Palette.sidebar-glass-bg;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Palette.border-subtle;
+                }
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: "Hak Cipta By Rian Baga";
+                    color: Palette.muted;
+                    font-size: 11.5px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,401 @@
+import { Palette } from "theme.slint";
+
+export component KIcon inherits Rectangle {
+    in property <string> name;
+    in property <color> icon-color: Palette.text;
+    in property <length> size: 16px;
+
+    width: size;
+    height: size;
+    background: transparent;
+
+    if name == "library": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 2.5 2.5 L 6.8 2.5 L 6.8 6.8 L 2.5 6.8 Z M 9.2 2.5 L 13.5 2.5 L 13.5 6.8 L 9.2 6.8 Z M 2.5 9.2 L 6.8 9.2 L 6.8 13.5 L 2.5 13.5 Z M 9.2 9.2 L 13.5 9.2 L 13.5 13.5 L 9.2 13.5 Z";
+    }
+
+    if name == "browse": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 8 1.8 A 6.2 6.2 0 1 0 8 14.2 A 6.2 6.2 0 1 0 8 1.8 Z M 10.6 5.4 L 9.1 9.1 L 5.4 10.6 L 6.9 6.9 Z";
+    }
+
+    if name == "history": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 8 2.2 A 5.8 5.8 0 1 1 2.5 9.8 M 2.5 5.2 L 2.5 2.4 L 5.3 2.4 M 8 4.8 L 8 8.2 L 10.6 9.6";
+    }
+
+    if name == "sources": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 2.5 4.2 L 13.5 4.2 M 2.5 8 L 13.5 8 M 2.5 11.8 L 13.5 11.8 M 5.5 2.8 L 5.5 5.6 M 10.5 6.6 L 10.5 9.4 M 6.5 10.4 L 6.5 13.2";
+    }
+
+    if name == "settings": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 8 5.4 A 2.6 2.6 0 1 0 8 10.6 A 2.6 2.6 0 1 0 8 5.4 Z M 8 1.6 L 8 3.2 M 8 12.8 L 8 14.4 M 1.6 8 L 3.2 8 M 12.8 8 L 14.4 8 M 3.5 3.5 L 4.6 4.6 M 11.4 11.4 L 12.5 12.5 M 12.5 3.5 L 11.4 4.6 M 4.6 11.4 L 3.5 12.5";
+    }
+
+    if name == "chevron-left": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.6px;
+        fill: transparent;
+        commands: "M 10.2 3.2 L 5.4 8 L 10.2 12.8";
+    }
+
+    if name == "chevron-right": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.6px;
+        fill: transparent;
+        commands: "M 5.8 3.2 L 10.6 8 L 5.8 12.8";
+    }
+
+    if name == "sun": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 8 5.2 A 2.8 2.8 0 1 0 8 10.8 A 2.8 2.8 0 1 0 8 5.2 Z M 8 1.8 L 8 3.2 M 8 12.8 L 8 14.2 M 1.8 8 L 3.2 8 M 12.8 8 L 14.2 8";
+    }
+
+    if name == "moon": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.5px;
+        fill: transparent;
+        commands: "M 12.6 9.8 A 5.0 5.0 0 0 1 6.2 3.4 A 5.2 5.2 0 1 0 12.6 9.8 Z";
+    }
+}
+
+export component KButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> active: false;
+    in property <bool> primary: false;
+    in property <length> min-w: 0px;
+    in property <length> min-h: 32px;
+    callback clicked();
+
+    height: min-h;
+    min-width: max(min-w, txt.preferred-width + 26px);
+    border-radius: self.height / 2;
+    background: !enabled ? Palette.card-glass-bg : (primary || active) ? (touch.has-hover ? Palette.cta-gradient-hover : Palette.cta-gradient) : (touch.pressed || touch.has-hover ? Palette.card-glass-hover : Palette.card-glass-bg);
+    border-width: scope.has-focus ? 2px : 1px;
+    border-color: scope.has-focus ? Palette.accent : (primary || active ? Palette.glass-border : (touch.has-hover && enabled ? Palette.accent : Palette.glass-border));
+    opacity: enabled ? 1.0 : 0.45;
+
+    animate opacity { duration: 140ms; easing: ease-out; }
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+
+    txt := Text {
+        text: root.label;
+        color: (primary || active) ? Palette.accent-text : Palette.text;
+        font-size: 13px;
+        font-weight: (primary || active) ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component KGlassButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> active: false;
+    in property <length> min-w: 0px;
+    in property <length> min-h: 30px;
+    callback clicked();
+
+    height: min-h;
+    min-width: max(min-w, txt.preferred-width + 22px);
+    border-radius: self.height / 2;
+    background: !enabled ? transparent : active ? Palette.cta-gradient : (touch.pressed || touch.has-hover ? Palette.glass-btn-hover : Palette.glass-btn-bg);
+    border-width: scope.has-focus ? 2px : 1px;
+    border-color: scope.has-focus ? Palette.accent : (active ? Palette.glass-border : Palette.glass-btn-border);
+    opacity: enabled ? 1.0 : 0.42;
+
+    animate opacity { duration: 140ms; easing: ease-out; }
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+
+    txt := Text {
+        text: root.label;
+        color: active ? Palette.accent-text : Palette.text;
+        font-size: 12.5px;
+        font-weight: active ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component KInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <length> input-width: 240px;
+    callback accepted(string);
+    callback edited(string);
+
+    width: input-width;
+    height: 36px;
+    border-radius: 18px;
+    background: Palette.card-glass-bg;
+    border-width: ti.has-focus ? 1.5px : 1px;
+    border-color: ti.has-focus ? Palette.accent : Palette.border;
+
+    animate border-color { duration: 150ms; easing: ease-out; }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+
+        Rectangle {
+            clip: true;
+
+            if root.text == "" && root.placeholder != "": Text {
+                text: root.placeholder;
+                color: Palette.muted;
+                font-size: 13px;
+                vertical-alignment: center;
+                width: 100%;
+                height: 100%;
+            }
+
+            ti := TextInput {
+                text <=> root.text;
+                color: Palette.text;
+                font-size: 13px;
+                vertical-alignment: center;
+                width: 100%;
+                height: 100%;
+                single-line: true;
+                accepted => {
+                    root.accepted(self.text);
+                }
+                edited => {
+                    root.edited(self.text);
+                }
+            }
+        }
+    }
+}
+
+export component KNavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon-name;
+    in property <bool> collapsed: false;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 38px;
+    border-radius: 19px;
+    background: active ? Palette.cta-gradient : (touch.has-hover ? Palette.glass-btn-hover : transparent);
+    border-width: scope.has-focus ? 1.5px : (active ? 1px : 0px);
+    border-color: scope.has-focus ? Palette.accent : Palette.glass-border;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: collapsed ? 0px : 12px;
+        padding-right: collapsed ? 0px : 10px;
+        spacing: 10px;
+        alignment: collapsed ? center : start;
+
+        VerticalLayout {
+            alignment: center;
+            KIcon {
+                name: root.icon-name;
+                icon-color: active ? Palette.accent-text : Palette.muted;
+                size: 16px;
+            }
+        }
+
+        if !collapsed: Text {
+            text: label;
+            color: active ? Palette.accent-text : Palette.muted;
+            font-size: 13.5px;
+            font-weight: active ? 600 : 400;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+export component KMangaCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <string> badge-text: "";
+    callback clicked();
+
+    width: 176px;
+    height: 282px;
+    border-radius: 14px;
+    background: touch.has-hover ? Palette.card-glass-hover : Palette.card-glass-bg;
+    border-width: scope.has-focus ? 2px : 1px;
+    border-color: (scope.has-focus || touch.has-hover) ? Palette.accent : Palette.glass-border;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 7px;
+
+        Rectangle {
+            height: 218px;
+            border-radius: 10px;
+            background: Palette.media-frame;
+            clip: true;
+
+            if root.has-cover: Image {
+                width: 100%;
+                height: 100%;
+                source: root.cover;
+                image-fit: ImageFit.cover;
+                image-rendering: smooth;
+            }
+            if !root.has-cover: Text {
+                text: "Memuat sampul";
+                color: #CBD5E1;
+                font-size: 11.5px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                width: 100%;
+                height: 100%;
+            }
+
+            if root.badge-text != "": Rectangle {
+                x: 0px;
+                y: parent.height - 34px;
+                width: parent.width;
+                height: 34px;
+                background: Palette.scrim-bottom;
+
+                Text {
+                    x: 8px;
+                    y: 12px;
+                    width: parent.width - 16px;
+                    text: root.badge-text;
+                    color: #F3F4F6;
+                    font-size: 11px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Text {
+            text: root.title;
+            color: Palette.text;
+            font-size: 12.5px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: root.subtitle;
+            color: Palette.muted;
+            font-size: 11.5px;
+            overflow: elide;
+        }
+    }
+}

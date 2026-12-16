@@ -1,0 +1,37 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run unit tests
+        run: cargo test --workspace
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package build artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist\extensions -Force | Out-Null
+          Copy-Item target\release\Komirs.exe dist\
+          Copy-Item extensions\*.toml dist\extensions\
+          Copy-Item README.md, LICENSE dist\
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Komirs-windows-x64
+          path: dist/

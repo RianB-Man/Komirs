@@ -1,0 +1,21 @@
+# Rust build outputs
+/target/
+**/*.rs.bk
+
+# Debug/pixel measurement artifacts
+.antislop-pixel/
+
+# Local SQLite databases, backups, and caches
+*.db
+*.db-wal
+*.db-shm
+*.tachibk
+*.zip
+*.log
+
+# OS & IDE files
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/

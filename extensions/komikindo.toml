@@ -1,0 +1,29 @@
+[source]
+id = "komikindo"
+name = "KomikIndo"
+kind = "html_selector"
+lang = "id"
+enabled = true
+base_url = "https://komikindo.sh"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://komikindo.sh/"
+
+[endpoints]
+popular = "/daftar-manga/page/{page}/?order=popular"
+latest = "/daftar-manga/page/{page}/?order=update"
+search = "/page/{page}/?s={query}"
+
+[selectors]
+list_item = "div.animepost"
+title = "div.tt"
+url = "a::attr(href)"
+cover = "img::attr(src)"
+detail_title = "h1.entry-title"
+detail_description = "div.entry-content"
+detail_genres = "div.genre-info a"
+chapter_item = "#chapter_list li"
+chapter_title = "span.lchx a"
+chapter_url = "span.lchx a::attr(href)"
+page_image = "#chimg-auh img::attr(src)"

@@ -1,0 +1,13 @@
+[package]
+name = "komirs-db"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+flate2.workspace = true
+komirs-core = { path = "../komirs-core" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true

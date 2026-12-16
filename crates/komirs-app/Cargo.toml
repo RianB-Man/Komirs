@@ -1,0 +1,26 @@
+[package]
+name = "komirs-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "Komirs"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+dirs.workspace = true
+komirs-core = { path = "../komirs-core" }
+komirs-db = { path = "../komirs-db" }
+komirs-image = { path = "../komirs-image" }
+komirs-sources = { path = "../komirs-sources" }
+mimalloc.workspace = true
+rfd.workspace = true
+serde.workspace = true
+slint.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
