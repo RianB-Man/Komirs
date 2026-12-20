@@ -1,0 +1,28 @@
+[source]
+id = "buondua"
+name = "BuonDua"
+kind = "html_selector"
+lang = "en"
+enabled = true
+base_url = "https://buondua.com"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://buondua.com/"
+
+[endpoints]
+popular = "/hot?start={offset20}"
+latest = "/?start={offset20}"
+search = "/?search={query}&start={offset20}"
+
+[selectors]
+list_item = "div.items-row"
+title = "h2 a"
+url = "div.item-thumb a::attr(href)"
+cover = "div.item-thumb img::attr(src)"
+detail_title = "h1"
+detail_genres = "div.article-tags a.tag"
+chapter_item = "ul.pagination-list li"
+chapter_title = "a"
+chapter_url = "a::attr(href)"
+page_image = "div.article-fulltext img::attr(src)"

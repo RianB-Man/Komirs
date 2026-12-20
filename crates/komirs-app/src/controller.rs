@@ -44,6 +44,7 @@ pub struct AppController {
     ui: slint::Weak<AppWindow>,
     db: Database,
     disk_cache: DiskImageCache,
+    incognito_cache: DiskImageCache,
     worker: WorkerHandle,
     settings: AppSettings,
     local_dir: PathBuf,
@@ -93,6 +94,7 @@ pub fn mount(
     ui: &AppWindow,
     db: Database,
     disk_cache: DiskImageCache,
+    incognito_cache: DiskImageCache,
     settings: AppSettings,
     local_dir: PathBuf,
     registry: komirs_sources::SourceRegistry,
@@ -106,7 +108,12 @@ pub fn mount(
     let ctrl_rc: Rc<RefCell<Option<AppController>>> = Rc::new(RefCell::new(None));
     let ctrl_for_ev = Rc::clone(&ctrl_rc);
 
-    let worker = WorkerHandle::spawn(registry, disk_cache.clone(), net, move |ev| {
+    let worker = WorkerHandle::spawn(
+        registry,
+        disk_cache.clone(),
+        incognito_cache.clone(),
+        net,
+        move |ev| {
         if let Ok(mut q) = queue_push.lock() {
             q.push(ev);
         }
@@ -140,6 +147,7 @@ pub fn mount(
     ui.set_enabled_sources(ModelRc::from(enabled_sources_model.clone()));
 
     ui.global::<SlintPalette>().set_dark_mode(settings.dark_mode);
+    ui.set_incognito_mode(settings.incognito_mode);
     ui.set_settings_ram_budget_mb(settings.ram_tile_budget_mb as i32);
     ui.set_settings_default_single_page(settings.reading_mode == ReadingMode::SinglePage);
     ui.set_source_local_dir(SharedString::from(local_dir.to_string_lossy().as_ref()));
@@ -155,6 +163,7 @@ pub fn mount(
         ui: ui.as_weak(),
         db,
         disk_cache,
+        incognito_cache,
         worker,
         settings,
         local_dir,
@@ -284,6 +293,15 @@ fn wire_callbacks(ui: &AppWindow, ctrl_rc: &Rc<RefCell<Option<AppController>>>) 
             if let Some(ctrl) = c.borrow_mut().as_mut() {
                 let next = !ctrl.settings.dark_mode;
                 ctrl.set_theme(next);
+            }
+        });
+    }
+    {
+        let c = Rc::clone(ctrl_rc);
+        ui.on_toggle_incognito(move || {
+            if let Some(ctrl) = c.borrow_mut().as_mut() {
+                let next = !ctrl.settings.incognito_mode;
+                ctrl.set_incognito(next);
             }
         });
     }
@@ -582,7 +600,41 @@ fn wire_callbacks(ui: &AppWindow, ctrl_rc: &Rc<RefCell<Option<AppController>>>) 
         ui.on_history_clear(move || {
             if let Some(ctrl) = c.borrow_mut().as_mut() {
                 let _ = ctrl.db.clear_history();
+                ctrl.detail_last_chapter = None;
                 ctrl.refresh_history();
+                ctrl.refresh_library();
+                ctrl.sync_detail_chapters_model();
+                if let Some(win) = ctrl.ui.upgrade() {
+                    win.set_detail_cta_label("Mulai Baca Chapter Awal".into());
+                    win.set_settings_status_msg("Semua riwayat baca berhasil dihapus.".into());
+                }
+            }
+        });
+    }
+    {
+        let c = Rc::clone(ctrl_rc);
+        ui.on_history_delete_item(move |id| {
+            if let Some(ctrl) = c.borrow_mut().as_mut() {
+                let _ = ctrl.db.delete_history_entry(id as i64);
+                if !ctrl.detail_source_id.is_empty() && !ctrl.detail_manga_id.is_empty() {
+                    ctrl.detail_last_chapter = ctrl
+                        .db
+                        .last_read_chapter(&ctrl.detail_source_id, &ctrl.detail_manga_id)
+                        .ok()
+                        .flatten();
+                }
+                ctrl.refresh_history();
+                ctrl.refresh_library();
+                ctrl.sync_detail_chapters_model();
+                if let Some(win) = ctrl.ui.upgrade() {
+                    win.set_detail_cta_label(SharedString::from(
+                        if ctrl.detail_last_chapter.is_some() {
+                            "Lanjut Baca"
+                        } else {
+                            "Mulai Baca Chapter Awal"
+                        },
+                    ));
+                }
             }
         });
     }
@@ -723,6 +775,7 @@ fn wire_callbacks(ui: &AppWindow, ctrl_rc: &Rc<RefCell<Option<AppController>>>) 
         ui.on_settings_clear_disk(move || {
             if let Some(ctrl) = c.borrow_mut().as_mut() {
                 let _ = ctrl.disk_cache.clear();
+                let _ = ctrl.incognito_cache.clear();
                 if let Some(win) = ctrl.ui.upgrade() {
                     win.set_settings_status_msg("Cache disk gambar dikosongkan.".into());
                 }
@@ -754,7 +807,9 @@ impl AppController {
         let budget_mb = self.settings.ram_tile_budget_mb;
         let cover_mb = self.cover_cache.total_bytes() as f64 / (1024.0 * 1024.0);
         let (disk_files, disk_bytes) = self.disk_cache.stats();
+        let (incog_files, incog_bytes) = self.incognito_cache.stats();
         let disk_mb = disk_bytes as f64 / (1024.0 * 1024.0);
+        let incog_mb = incog_bytes as f64 / (1024.0 * 1024.0);
 
         win.set_ram_ws_text(SharedString::from(format!("RAM: {ws_mb:.1} MB")));
         win.set_ram_priv_text(SharedString::from(format!("Private: {priv_mb:.1} MB")));
@@ -765,10 +820,18 @@ impl AppController {
             "Sampul: {cover_mb:.1} MB ({} item)",
             self.cover_cache.len()
         )));
-        win.set_disk_cache_text(SharedString::from(format!(
-            "Disk: {disk_mb:.2} MB ({disk_files} file di {})",
-            self.disk_cache.root().display()
-        )));
+        let disk_summary = if incog_files > 0 {
+            format!(
+                "Disk: {disk_mb:.2} MB ({disk_files} file) + {incog_mb:.2} MB samaran ({incog_files} file) di {}",
+                self.disk_cache.root().display()
+            )
+        } else {
+            format!(
+                "Disk: {disk_mb:.2} MB ({disk_files} file di {})",
+                self.disk_cache.root().display()
+            )
+        };
+        win.set_disk_cache_text(SharedString::from(disk_summary));
     }
 
     fn set_theme(&mut self, dark: bool) {
@@ -778,6 +841,30 @@ impl AppController {
             win.global::<SlintPalette>().set_dark_mode(dark);
         }
         apply_windows_titlebar_theme(dark);
+    }
+
+    fn set_incognito(&mut self, enabled: bool) {
+        self.settings.incognito_mode = enabled;
+        let _ = self.db.save_settings(&self.settings);
+        if !enabled {
+            self.cover_cache.clear();
+            self.failed_covers.clear();
+            self.in_flight_covers.clear();
+            let _ = self.incognito_cache.clear();
+        }
+        if let Some(win) = self.ui.upgrade() {
+            win.set_incognito_mode(enabled);
+            win.set_settings_status_msg(SharedString::from(if enabled {
+                "Mode Samaran aktif: riwayat baca tidak dicatat dan cache bersifat sementara."
+            } else {
+                "Mode Samaran dimatikan & cache samaran sementara dibersihkan."
+            }));
+        }
+        if !enabled {
+            self.refresh_history();
+            self.refresh_library();
+        }
+        self.update_telemetry();
     }
 
     fn select_nav(&mut self, tab: i32) {
@@ -925,6 +1012,7 @@ impl AppController {
             .map(|h| {
                 let short_time: String = h.read_at.chars().take(19).collect();
                 HistoryRowItem {
+                    id: h.id as i32,
                     source_id: SharedString::from(&h.source_id),
                     manga_id: SharedString::from(&h.manga_id),
                     manga_title: SharedString::from(&h.manga_title),
@@ -1042,7 +1130,10 @@ impl AppController {
             win.set_source_form_name(SharedString::from(&form.info.name));
             win.set_source_form_kind(SharedString::from(form.info.kind.label()));
             win.set_source_form_is_local(form.info.kind == SourceKind::LocalFolder);
-            win.set_source_form_is_shinigami(form.info.kind == SourceKind::ShinigamiApi);
+            win.set_source_form_is_shinigami(matches!(
+                form.info.kind,
+                SourceKind::ShinigamiApi | SourceKind::NhentaiApi
+            ));
             win.set_source_form_enabled(form.enabled);
             win.set_source_form_base_url(SharedString::from(&form.base_url));
             win.set_source_form_api_url(SharedString::from(&form.api_url));
@@ -1292,9 +1383,11 @@ impl AppController {
         let req_id = self.alloc_req_id();
         self.pages_req_id = req_id;
 
-        let _ = self.db.record_history(&manga, ch, start_page);
-        self.refresh_history();
-        self.refresh_library();
+        if !self.settings.incognito_mode {
+            let _ = self.db.record_history(&manga, ch, start_page);
+            self.refresh_history();
+            self.refresh_library();
+        }
 
         let is_desc =
             chapters.len() >= 2 && chapters[0].number > chapters[chapters.len() - 1].number;
@@ -1537,6 +1630,7 @@ impl AppController {
         let source_id = r.manga.source_id.clone();
         let chapter_id = r.engine.chapter_id.clone();
         let cur_page = r.engine.current_page;
+        let incognito = self.settings.incognito_mode;
 
         for req in requests {
             match req {
@@ -1562,6 +1656,7 @@ impl AppController {
                             source_id: source_id.clone(),
                             url: page.image_url.clone(),
                             referer: page.referer.clone(),
+                            incognito,
                         });
                     }
                 }
@@ -1588,6 +1683,7 @@ impl AppController {
                             tile_index,
                             url: page.image_url.clone(),
                             manifest,
+                            incognito,
                         });
                     }
                 }
@@ -1601,6 +1697,9 @@ impl AppController {
     }
 
     fn persist_reader_page(&mut self) {
+        if self.settings.incognito_mode {
+            return;
+        }
         let Some(r) = self.reader.as_mut() else {
             return;
         };
@@ -1627,6 +1726,7 @@ impl AppController {
                 key,
                 source_id: source_id.to_string(),
                 url: url.to_string(),
+                incognito: self.settings.incognito_mode,
             });
         }
         None
@@ -1682,11 +1782,13 @@ impl AppController {
                 }
                 match result {
                     Ok((detail, chapters)) => {
-                        let _ = self.db.cache_chapters(
-                            &detail.manga.source_id,
-                            &detail.manga.manga_id,
-                            &chapters,
-                        );
+                        if !self.settings.incognito_mode || self.detail_in_library {
+                            let _ = self.db.cache_chapters(
+                                &detail.manga.source_id,
+                                &detail.manga.manga_id,
+                                &chapters,
+                            );
+                        }
                         if self.detail_in_library {
                             let _ = self.db.upsert_library(&detail);
                             self.refresh_library();

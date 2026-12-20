@@ -122,6 +122,40 @@ impl NetClient {
             .with_context(|| format!("gagal membaca byte gambar dari {url}"))?;
         Ok(bytes.to_vec())
     }
+
+    /// Sends an HTTP POST request with a JSON body and returns the response body as text.
+    pub async fn post_json_text(
+        &self,
+        url: &str,
+        json_body: &str,
+        user_agent: Option<&str>,
+        referer: Option<&str>,
+        cookie: Option<&str>,
+        extra_headers: &[(&str, &str)],
+    ) -> Result<String> {
+        self.pace_host(url).await;
+        let headers = build_headers(user_agent, referer, cookie, extra_headers)?;
+        let resp = self
+            .client
+            .post(url)
+            .headers(headers)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(json_body.to_string())
+            .send()
+            .await
+            .with_context(|| format!("gagal mengirim POST ke {url}"))?;
+
+        let status = resp.status();
+        if !status.is_success() {
+            let snippet = resp.text().await.unwrap_or_default();
+            let preview: String = snippet.chars().take(180).collect();
+            anyhow::bail!("HTTP {} dari {} ({})", status.as_u16(), url, preview);
+        }
+
+        resp.text()
+            .await
+            .with_context(|| format!("gagal membaca respons POST dari {url}"))
+    }
 }
 
 fn build_headers(

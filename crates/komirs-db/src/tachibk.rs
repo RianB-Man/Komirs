@@ -86,7 +86,13 @@ pub fn parse_tachibk_bytes(raw_bytes: &[u8]) -> Result<ParsedTachibk> {
             if entry.in_library
                 && matches!(
                     entry.detail.manga.source_id.as_str(),
-                    "shinigami" | "voratoon" | "bacakomik" | "kiryuu" | "komiku" | "komikindo"
+                    "shinigami"
+                        | "voratoon"
+                        | "bacakomik"
+                        | "kiryuu"
+                        | "komiku"
+                        | "komikindo"
+                        | "nhentai"
                 )
             {
                 matched_builtin_sources += 1;
@@ -388,6 +394,12 @@ fn normalize_chapter_id(source_id: &str, raw_url: &str) -> String {
                 trimmed.to_string()
             }
         }
+        "nhentai" => trimmed
+            .trim_start_matches("https://nhentai.net")
+            .trim_start_matches("http://nhentai.net")
+            .trim_start_matches("/g/")
+            .trim_matches('/')
+            .to_string(),
         _ => trimmed.to_string(),
     }
 }
@@ -471,6 +483,16 @@ pub fn normalize_source_and_id(
         }
         let web = format!("https://komikindo.sh{path}");
         return ("komikindo".to_string(), path, web);
+    }
+
+    if name_lower.contains("nhentai") {
+        let path = ensure_leading_slash(trimmed_url);
+        let gid = path
+            .trim_start_matches("/g/")
+            .trim_matches('/')
+            .to_string();
+        let web = format!("https://nhentai.net/g/{gid}/");
+        return ("nhentai".to_string(), gid, web);
     }
 
     let source_id = match source_name {
@@ -729,5 +751,11 @@ pub(crate) mod tests {
             normalize_source_and_id(Some("KomikIndo.co"), 888, "/manga/shuumatsu-no-valkyrie/");
         assert_eq!(ki_src, "komikindo");
         assert_eq!(ki_mid, "/komik/shuumatsu-no-valkyrie/");
+
+        let (nh_src, nh_mid, nh_web) =
+            normalize_source_and_id(Some("nhentai"), 777, "/g/227910/");
+        assert_eq!(nh_src, "nhentai");
+        assert_eq!(nh_mid, "227910");
+        assert_eq!(nh_web, "https://nhentai.net/g/227910/");
     }
 }

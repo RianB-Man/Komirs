@@ -1,5 +1,7 @@
+use crate::cosplayrule34::CosplayRule34Source;
 use crate::declarative::DeclarativeHtmlSource;
 use crate::local::LocalFolderSource;
+use crate::nhentai::NhentaiSource;
 use crate::shinigami::ShinigamiSource;
 use crate::voratoon::VoraToonSource;
 use komirs_core::{
@@ -135,6 +137,27 @@ impl SourceRegistry {
                     enabled,
                     net: self.net.clone(),
                 }),
+                SourceKind::NhentaiApi => Arc::new(NhentaiSource::new(
+                    id.clone(),
+                    cfg.source.name,
+                    cfg.source.lang,
+                    base_url,
+                    api_url,
+                    user_agent,
+                    cookie,
+                    enabled,
+                    self.net.clone(),
+                )),
+                SourceKind::CosplayRule34 => Arc::new(CosplayRule34Source::new(
+                    id.clone(),
+                    cfg.source.name,
+                    cfg.source.lang,
+                    base_url,
+                    user_agent,
+                    cookie,
+                    enabled,
+                    self.net.clone(),
+                )),
                 SourceKind::HtmlSelector => {
                     let mut merged = cfg;
                     merged.source.base_url = base_url;

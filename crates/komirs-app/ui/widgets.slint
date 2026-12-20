@@ -107,6 +107,17 @@ export component KIcon inherits Rectangle {
         fill: transparent;
         commands: "M 12.6 9.8 A 5.0 5.0 0 0 1 6.2 3.4 A 5.2 5.2 0 1 0 12.6 9.8 Z";
     }
+
+    if name == "incognito": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.45px;
+        fill: transparent;
+        commands: "M 1.8 8.2 L 14.2 8.2 M 4.2 8.2 L 5.4 3.4 L 10.6 3.4 L 11.8 8.2 M 5.2 10.8 A 1.7 1.7 0 1 0 5.2 14.2 A 1.7 1.7 0 1 0 5.2 10.8 Z M 10.8 10.8 A 1.7 1.7 0 1 0 10.8 14.2 A 1.7 1.7 0 1 0 10.8 10.8 Z M 6.9 12.2 L 9.1 12.2";
+    }
 }
 
 export component KButton inherits Rectangle {

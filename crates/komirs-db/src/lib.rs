@@ -45,6 +45,8 @@ pub struct AppSettings {
     pub reading_mode: ReadingMode,
     pub ram_tile_budget_mb: usize,
     pub local_comics_dir: String,
+    #[serde(default)]
+    pub incognito_mode: bool,
 }
 
 impl Default for AppSettings {
@@ -54,6 +56,7 @@ impl Default for AppSettings {
             reading_mode: ReadingMode::VerticalWebtoon,
             ram_tile_budget_mb: 36,
             local_comics_dir: String::new(),
+            incognito_mode: false,
         }
     }
 }
@@ -438,6 +441,12 @@ impl Database {
         Ok(row)
     }
 
+    pub fn delete_history_entry(&self, id: i64) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM reading_history WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     pub fn clear_history(&self) -> Result<()> {
         let conn = self.conn.lock().unwrap();
         conn.execute("DELETE FROM reading_history", [])?;
@@ -516,6 +525,7 @@ impl Database {
                     }
                 }
                 "local_comics_dir" => settings.local_comics_dir = v,
+                "incognito_mode" => settings.incognito_mode = v == "true",
                 _ => {}
             }
         }
@@ -531,6 +541,7 @@ impl Database {
             ("reading_mode", settings.reading_mode.as_str().to_string()),
             ("ram_tile_budget_mb", settings.ram_tile_budget_mb.clamp(16, 128).to_string()),
             ("local_comics_dir", settings.local_comics_dir.clone()),
+            ("incognito_mode", if settings.incognito_mode { "true" } else { "false" }.to_string()),
         ];
         for (k, v) in pairs {
             tx.execute(
@@ -743,25 +754,50 @@ mod tests {
         assert_eq!(lib[0].last_page_index, 3);
 
         assert!(!AppSettings::default().dark_mode);
+        assert!(!AppSettings::default().incognito_mode);
         let settings = AppSettings {
             dark_mode: false,
             reading_mode: ReadingMode::SinglePage,
             ram_tile_budget_mb: 64,
             local_comics_dir: "C:\\Comics".into(),
+            incognito_mode: true,
         };
         db.save_settings(&settings).unwrap();
         let loaded = db.load_settings().unwrap();
         assert!(!loaded.dark_mode);
+        assert!(loaded.incognito_mode);
         assert_eq!(loaded.reading_mode, ReadingMode::SinglePage);
         assert_eq!(loaded.ram_tile_budget_mb, 64);
         assert_eq!(loaded.local_comics_dir, "C:\\Comics");
 
         let dark_settings = AppSettings {
             dark_mode: true,
+            incognito_mode: false,
             ..loaded
         };
         db.save_settings(&dark_settings).unwrap();
-        assert!(db.load_settings().unwrap().dark_mode);
+        let reloaded = db.load_settings().unwrap();
+        assert!(reloaded.dark_mode);
+        assert!(!reloaded.incognito_mode);
+
+        let chapter2 = Chapter {
+            source_id: "shinigami".into(),
+            manga_id: "m-1".into(),
+            chapter_id: "ch-2".into(),
+            number: 2.0,
+            name: "Chapter 2".into(),
+            published_at: None,
+            web_url: "https://app.shinigami.asia/chapter/ch-2".into(),
+        };
+        db.record_history(&manga, &chapter2, 1).unwrap();
+        let hist = db.list_history(10).unwrap();
+        assert_eq!(hist.len(), 2);
+        db.delete_history_entry(hist[0].id).unwrap();
+        let hist_after = db.list_history(10).unwrap();
+        assert_eq!(hist_after.len(), 1);
+        assert_eq!(hist_after[0].chapter_id, "ch-1");
+        db.clear_history().unwrap();
+        assert!(db.list_history(10).unwrap().is_empty());
     }
 
     #[test]

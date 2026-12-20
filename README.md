@@ -4,9 +4,13 @@ Aplikasi pembaca komik desktop Windows 11 yang ditulis sepenuhnya dalam bahasa R
 
 ## Fitur Utama
 
-- **6 Sumber Komik Aktif + Komik Lokal:**
-  - **Shinigami** (`api.shinigami.io`), **VoraToon** (`voratoon.co`), **BacaKomik**, **Kiryuu**, **Komiku**, dan **KomikIndo** melalui ekstensi TOML di folder `extensions/`.
+- **9 Sumber Komik Aktif + Ekstensi Opsional + Komik Lokal:**
+  - **Shinigami** (`api.shinigami.io`), **VoraToon** (`voratoon.co`), **BacaKomik**, **Kiryuu**, **Komiku**, **KomikIndo**, **BuonDua**, **CosplayTele**, dan **CosplayRule34** melalui folder `extensions/`.
+  - Tersedia pula ekstensi opsional **nhentai** (`extensions/nhentai.toml`, nonaktif secara *default* karena konten 18+, menggunakan REST JSON API v2 resmi; dapat diaktifkan lewat tab **Sumber**).
   - Mendukung pembacaan arsip `.cbz` dan folder gambar lokal.
+- **Mode Samaran & Hapus Riwayat:**
+  - **Mode Samaran** dapat diaktifkan lewat **Sidebar** atau **Pengaturan**: tidak merekam riwayat baca dan memakai cache sementara `cache/incognito` yang dibersihkan saat dimatikan, mulai, maupun keluar aplikasi.
+  - **Hapus Riwayat** mendukung penghapusan per item maupun hapus semua riwayat sekaligus dari tab **Riwayat** dan **Pengaturan**.
 - **Impor Backup Mihon / Tachiyomi (`.tachibk`):**
   - Parser Gzip + Protobuf murni Rust tanpa dependensi eksternal berat.
   - Mengimpor koleksi Pustaka, kategori, dan riwayat baca terakhir dalam satu transaksi SQLite dengan normalisasi sumber otomatis.
@@ -21,7 +25,7 @@ Aplikasi pembaca komik desktop Windows 11 yang ditulis sepenuhnya dalam bahasa R
 
 - `crates/komirs-core`: Model data, trait `ComicSource`, HTTP client `reqwest`, dan pemantau memori Win32.
 - `crates/komirs-db`: Penyimpanan SQLite WAL (`library`, `reading_history`, `chapters_cache`, `source_overrides`, `app_settings`) dan decoder `.tachibk`.
-- `crates/komirs-sources`: Implementasi sumber Shinigami API, VoraToon RSC, parser HTML deklaratif TOML, dan sumber lokal `.cbz`/folder.
+- `crates/komirs-sources`: Implementasi sumber Shinigami API, VoraToon RSC, nhentai API v2, CosplayRule34 API/HTML, parser HTML deklaratif TOML, dan sumber lokal `.cbz`/folder.
 - `crates/komirs-image`: Cache disk terkompresi dan pemotong tile `1024px` lossless dengan batas memori ketat.
 - `crates/komirs-app`: Aplikasi GUI Slint (`Komirs.exe`), controller, background worker, dan `ReaderEngine`.
 - `extensions/`: Definisi sumber komik `.toml` yang dapat ditambah atau disesuaikan langsung.
@@ -49,6 +53,12 @@ Opsi CLI tambahan:
 
 # Uji live 4 ekstensi HTML deklaratif (BacaKomik, Kiryuu, Komiku, KomikIndo)
 .\target\release\Komirs.exe --test-extensions
+
+# Uji live ekstensi nhentai API v2
+.\target\release\Komirs.exe --test-nhentai
+
+# Uji live ekstensi BuonDua, CosplayTele, dan CosplayRule34
+.\target\release\Komirs.exe --test-cosplay
 
 # Impor backup .tachibk langsung lewat CLI
 .\target\release\Komirs.exe --import-tachibk path\ke\backup.tachibk

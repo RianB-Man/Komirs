@@ -62,6 +62,12 @@ fn main() -> Result<()> {
     if args.iter().any(|a| a == "--test-extensions") {
         return test_extensions_cli();
     }
+    if args.iter().any(|a| a == "--test-nhentai") {
+        return test_nhentai_cli();
+    }
+    if args.iter().any(|a| a == "--test-cosplay") {
+        return test_cosplay_cli();
+    }
 
     // Force Slint pure-CPU software renderer via winit so Windows never loads GPU/OpenGL DLLs.
     std::env::set_var("SLINT_BACKEND", "winit-software");
@@ -71,6 +77,8 @@ fn main() -> Result<()> {
     let settings = db.load_settings()?;
     let overrides = db.list_source_overrides()?;
     let disk_cache = DiskImageCache::new(root.join("cache").join("images"))?;
+    let incognito_cache = DiskImageCache::new(root.join("cache").join("incognito"))?;
+    let _ = incognito_cache.clear();
 
     let local_dir = if settings.local_comics_dir.trim().is_empty() {
         let def = root.join("local");
@@ -84,9 +92,19 @@ fn main() -> Result<()> {
     let registry = SourceRegistry::load(extensions_dir(), local_dir.clone(), &overrides, net.clone());
 
     let app = AppWindow::new().map_err(|e| anyhow::anyhow!("gagal membuat jendela Slint: {e}"))?;
-    controller::mount(&app, db, disk_cache, settings, local_dir, registry, net);
+    controller::mount(
+        &app,
+        db,
+        disk_cache,
+        incognito_cache.clone(),
+        settings,
+        local_dir,
+        registry,
+        net,
+    );
     app.run()
         .map_err(|e| anyhow::anyhow!("gagal menjalankan aplikasi Slint: {e}"))?;
+    let _ = incognito_cache.clear();
 
     Ok(())
 }
@@ -281,6 +299,88 @@ fn test_extensions_cli() -> Result<()> {
                 pages[0].image_url
             );
         }
+        Ok::<(), anyhow::Error>(())
+    })
+}
+
+fn test_nhentai_cli() -> Result<()> {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
+    let net = NetClient::new()?;
+    let root = data_root();
+    let reg = SourceRegistry::load(extensions_dir(), root.join("local"), &[], net);
+    let src = reg
+        .get("nhentai")
+        .ok_or_else(|| anyhow::anyhow!("ekstensi nhentai tidak ditemukan di {}", extensions_dir().display()))?;
+
+    rt.block_on(async {
+        let pop = src.popular(1).await?;
+        assert!(!pop.items.is_empty(), "nhentai popular returned 0 items");
+        let latest = src.latest(1).await?;
+        assert!(!latest.items.is_empty(), "nhentai latest returned 0 items");
+        let searched = src.search("language:english", 1).await?;
+        assert!(!searched.items.is_empty(), "nhentai search returned 0 items");
+
+        let sample_id = &searched.items[0].manga_id;
+        let (detail, chapters) = src.detail_and_chapters(sample_id).await?;
+        assert_eq!(chapters.len(), 1);
+        let pages = src.pages(&chapters[0].chapter_id).await?;
+        assert!(!pages.is_empty(), "nhentai pages returned 0 items");
+
+        println!(
+            "[PASS] nhentai v2: popular={} | latest={} (has_next={}) | search={} | sample_id=#{} -> {} chapters, {} pages (first_dims={:?}, cover_ok={})",
+            pop.items.len(),
+            latest.items.len(),
+            latest.has_next,
+            searched.items.len(),
+            detail.manga.manga_id,
+            chapters.len(),
+            pages.len(),
+            pages[0].dims,
+            detail.manga.cover_url.is_some()
+        );
+        Ok::<(), anyhow::Error>(())
+    })
+}
+
+fn test_cosplay_cli() -> Result<()> {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
+    let net = NetClient::new()?;
+    let root = data_root();
+    let reg = SourceRegistry::load(extensions_dir(), root.join("local"), &[], net);
+
+    rt.block_on(async {
+        for id in ["buondua", "cosplaytele", "cosplayrule34"] {
+            let src = reg
+                .get(id)
+                .ok_or_else(|| anyhow::anyhow!("ekstensi {id} tidak ditemukan"))?;
+            let pop = src.popular(1).await?;
+            assert!(!pop.items.is_empty(), "{id} popular returned 0 items");
+            let first = &pop.items[0];
+            let (detail, chapters) = src.detail_and_chapters(&first.manga_id).await?;
+            assert!(!chapters.is_empty(), "{id} detail returned 0 chapters");
+            let pages = src.pages(&chapters[0].chapter_id).await?;
+            assert!(!pages.is_empty(), "{id} pages returned 0 images");
+            println!(
+                "[PASS] {id}: list={} | title='{}' (cover={}) | chapters={} | pages={} (p0={})",
+                pop.items.len(),
+                detail.manga.title.chars().take(48).collect::<String>(),
+                first.cover_url.is_some(),
+                chapters.len(),
+                pages.len(),
+                pages[0].image_url.chars().take(70).collect::<String>(),
+            );
+        }
+        println!(
+            "RAM after cosplay test: WorkingSet={:.2} MB | Private={:.2} MB",
+            process_memory_mb(),
+            process_private_memory_mb()
+        );
         Ok::<(), anyhow::Error>(())
     })
 }

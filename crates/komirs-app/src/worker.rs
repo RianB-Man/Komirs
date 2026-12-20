@@ -39,6 +39,7 @@ pub enum WorkerCommand {
         key: String,
         source_id: String,
         url: String,
+        incognito: bool,
     },
     PreparePageAndTile {
         chapter_id: String,
@@ -47,6 +48,7 @@ pub enum WorkerCommand {
         source_id: String,
         url: String,
         referer: Option<String>,
+        incognito: bool,
     },
     LoadCachedTile {
         chapter_id: String,
@@ -54,6 +56,7 @@ pub enum WorkerCommand {
         tile_index: usize,
         url: String,
         manifest: PageTileManifest,
+        incognito: bool,
     },
     TestSource {
         source_id: String,
@@ -110,6 +113,7 @@ impl WorkerHandle {
     pub fn spawn<F>(
         registry: SourceRegistry,
         disk_cache: DiskImageCache,
+        incognito_cache: DiskImageCache,
         net: NetClient,
         on_event: F,
     ) -> Self
@@ -146,11 +150,12 @@ impl WorkerHandle {
 
                         let reg = Arc::clone(&worker_reg);
                         let cache = disk_cache.clone();
+                        let incog = incognito_cache.clone();
                         let http = net.clone();
                         let notify = Arc::clone(&cb);
 
                         tokio::spawn(async move {
-                            let ev = handle_command(cmd, &reg, &cache, &http).await;
+                            let ev = handle_command(cmd, &reg, &cache, &incog, &http).await;
                             notify(ev);
                         });
                     }
@@ -173,6 +178,7 @@ async fn handle_command(
     cmd: WorkerCommand,
     reg: &Arc<RwLock<SourceRegistry>>,
     cache: &DiskImageCache,
+    incognito_cache: &DiskImageCache,
     net: &NetClient,
 ) -> WorkerEvent {
     match cmd {
@@ -236,8 +242,10 @@ async fn handle_command(
             key,
             source_id,
             url,
+            incognito,
         } => {
-            let res = fetch_image_bytes(&source_id, &url, None, reg, cache, net)
+            let active_cache = if incognito { incognito_cache } else { cache };
+            let res = fetch_image_bytes(&source_id, &url, None, reg, active_cache, net)
                 .await
                 .and_then(|bytes| decode_thumbnail_rgb(&bytes, COVER_MAX_WIDTH))
                 .map_err(|e| format!("{e:#}"));
@@ -250,14 +258,16 @@ async fn handle_command(
             source_id,
             url,
             referer,
+            incognito,
         } => {
+            let active_cache = if incognito { incognito_cache } else { cache };
             let res = prepare_and_load_one(
                 &source_id,
                 &url,
                 referer.as_deref(),
                 tile_index,
                 reg,
-                cache,
+                active_cache,
                 net,
             )
             .await
@@ -275,8 +285,13 @@ async fn handle_command(
             tile_index,
             url,
             manifest,
+            incognito,
         } => {
-            let cache_clone = cache.clone();
+            let cache_clone = if incognito {
+                incognito_cache.clone()
+            } else {
+                cache.clone()
+            };
             let res = tokio::task::spawn_blocking(move || {
                 load_single_tile(&cache_clone, &url, &manifest, tile_index)
             })

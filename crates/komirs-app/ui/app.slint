@@ -21,6 +21,7 @@ export struct ChapterItem {
 }
 
 export struct HistoryRowItem {
+    id: int,
     source-id: string,
     manga-id: string,
     manga-title: string,
@@ -158,11 +159,13 @@ export component AppWindow inherits Window {
     // Settings
     in-out property <int> settings-ram-budget-mb: 36;
     in-out property <bool> settings-default-single-page: false;
+    in-out property <bool> incognito-mode: false;
     in-out property <string> settings-status-msg: "";
 
     // Callbacks
     callback nav-selected(int);
     callback toggle-theme();
+    callback toggle-incognito();
     callback library-filter-changed(string);
     callback library-select-category(string);
     callback library-prev-page();
@@ -196,6 +199,7 @@ export component AppWindow inherits Window {
     callback reader-retry();
 
     callback history-clear();
+    callback history-delete-item(int);
 
     callback source-select(int);
     callback source-save();
@@ -435,6 +439,55 @@ export component AppWindow inherits Window {
                     }
 
                     Rectangle { vertical-stretch: 1; }
+
+                    // Mode Samaran (Incognito) Toggle Button
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: root.incognito-mode ? Palette.cta-gradient : (inc-touch.has-hover ? Palette.glass-btn-hover : Palette.glass-btn-bg);
+                        border-width: inc-scope.has-focus ? 1.5px : 1px;
+                        border-color: inc-scope.has-focus ? Palette.accent : Palette.glass-btn-border;
+
+                        animate background, border-color { duration: 150ms; easing: ease-out; }
+
+                        inc-scope := FocusScope {
+                            key-pressed(event) => {
+                                if event.text == Key.Return || event.text == " " {
+                                    root.toggle-incognito();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                            inc-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.toggle-incognito(); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: root.sidebar-collapsed ? 0px : 10px;
+                            padding-right: root.sidebar-collapsed ? 0px : 10px;
+                            spacing: 8px;
+                            alignment: root.sidebar-collapsed ? center : start;
+
+                            VerticalLayout {
+                                alignment: center;
+                                KIcon {
+                                    name: "incognito";
+                                    icon-color: root.incognito-mode ? Palette.accent-text : Palette.text;
+                                    size: 15px;
+                                }
+                            }
+                            if !root.sidebar-collapsed: Text {
+                                text: root.incognito-mode ? "Samaran: Aktif" : "Mode Samaran";
+                                color: root.incognito-mode ? Palette.accent-text : Palette.text;
+                                font-size: 12.5px;
+                                font-weight: root.incognito-mode ? 600 : 400;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
 
                     // Theme Toggle Button with Sun/Moon Icon
                     Rectangle {
@@ -777,10 +830,26 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                         }
                         Rectangle { width: 8px; }
-                        for src in root.enabled-sources: KButton {
-                            label: src.name;
-                            active: root.browse-source-id == src.id;
-                            clicked => { root.browse-select-source(src.id); }
+                        Flickable {
+                            horizontal-stretch: 1;
+                            height: 34px;
+                            interactive: true;
+                            content-width: browse-src-strip.preferred-width;
+                            content-height: 34px;
+
+                            browse-src-strip := HorizontalLayout {
+                                x: 0px;
+                                y: 0px;
+                                height: 34px;
+                                width: self.preferred-width;
+                                spacing: 6px;
+                                alignment: start;
+                                for src in root.enabled-sources: KButton {
+                                    label: src.name;
+                                    active: root.browse-source-id == src.id;
+                                    clicked => { root.browse-select-source(src.id); }
+                                }
+                            }
                         }
                     }
 
@@ -941,7 +1010,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         vertical-stretch: 0;
                         Text {
-                            text: "Riwayat Baca";
+                            text: root.incognito-mode ? "Riwayat Baca (Mode Samaran Aktif)" : "Riwayat Baca";
                             color: Palette.text;
                             font-size: 23px;
                             font-weight: 700;
@@ -1034,10 +1103,18 @@ export component AppWindow inherits Window {
                                 }
                                 VerticalLayout {
                                     alignment: center;
-                                    KButton {
-                                        label: "Buka Detail";
-                                        primary: true;
-                                        clicked => { root.open-detail(row.source-id, row.manga-id); }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        KButton {
+                                            label: "Buka Detail";
+                                            primary: true;
+                                            clicked => { root.open-detail(row.source-id, row.manga-id); }
+                                        }
+                                        KButton {
+                                            label: "Hapus";
+                                            min-w: 66px;
+                                            clicked => { root.history-delete-item(row.id); }
+                                        }
                                     }
                                 }
                             }
@@ -1309,6 +1386,26 @@ export component AppWindow inherits Window {
                                             clicked => { root.settings-set-default-mode(true); }
                                         }
                                     }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text { text: "Mode Samaran:"; color: Palette.muted; vertical-alignment: center; }
+                                        KButton {
+                                            label: "Nonaktif";
+                                            active: !root.incognito-mode;
+                                            clicked => { if root.incognito-mode { root.toggle-incognito(); } }
+                                        }
+                                        KButton {
+                                            label: "Aktif (Tanpa Jejak)";
+                                            active: root.incognito-mode;
+                                            clicked => { if !root.incognito-mode { root.toggle-incognito(); } }
+                                        }
+                                    }
+                                    Text {
+                                        text: "Saat Mode Samaran aktif, bacaan tidak direkam ke riwayat dan cache sementara dihapus saat dimatikan.";
+                                        color: Palette.muted;
+                                        font-size: 11.5px;
+                                        wrap: word-wrap;
+                                    }
                                 }
                             }
 
@@ -1349,6 +1446,10 @@ export component AppWindow inherits Window {
                                         KButton {
                                             label: "Hapus Cache Disk";
                                             clicked => { root.settings-clear-disk(); }
+                                        }
+                                        KButton {
+                                            label: "Hapus Semua Riwayat";
+                                            clicked => { root.history-clear(); }
                                         }
                                     }
                                     if root.settings-status-msg != "": Text {
@@ -1732,7 +1833,7 @@ export component AppWindow inherits Window {
                                 clicked => { root.reader-back(); }
                             }
                             Text {
-                                text: root.reader-header;
+                                text: (root.incognito-mode ? "[Samaran] " : "") + root.reader-header;
                                 color: Palette.text;
                                 font-size: 13.5px;
                                 font-weight: 600;

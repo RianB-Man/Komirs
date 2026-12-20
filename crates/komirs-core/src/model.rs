@@ -102,6 +102,8 @@ pub struct Page {
 pub enum SourceKind {
     ShinigamiApi,
     VoratoonRsc,
+    NhentaiApi,
+    CosplayRule34,
     HtmlSelector,
     LocalFolder,
 }
@@ -111,6 +113,8 @@ impl SourceKind {
         match self {
             Self::ShinigamiApi => "REST JSON API",
             Self::VoratoonRsc => "Next.js RSC Stream",
+            Self::NhentaiApi => "nhentai API v2",
+            Self::CosplayRule34 => "CosplayRule34 API/HTML",
             Self::HtmlSelector => "HTML Selector (TOML)",
             Self::LocalFolder => "Lokal (.cbz / Folder)",
         }

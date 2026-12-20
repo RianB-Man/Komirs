@@ -1,0 +1,15 @@
+# Ekstensi nhentai.net menggunakan REST JSON API v2 resmi (nhentai_api).
+# Nonaktif secara default (18+): aktifkan melalui tab Sumber -> nhentai -> Status: Aktif -> Simpan & Terapkan.
+
+[source]
+id = "nhentai"
+name = "nhentai"
+kind = "nhentai_api"
+lang = "en"
+enabled = false
+base_url = "https://nhentai.net"
+api_url = "https://nhentai.net/api/v2"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://nhentai.net/"

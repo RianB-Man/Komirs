@@ -1,0 +1,27 @@
+[source]
+id = "cosplaytele"
+name = "CosplayTele"
+kind = "html_selector"
+lang = "en"
+enabled = true
+base_url = "https://cosplaytele.com"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://cosplaytele.com/"
+
+[endpoints]
+popular = "/24-hours/page/{page}/"
+latest = "/page/{page}/"
+search = "/page/{page}/?s={query}"
+
+[selectors]
+list_item = "div.col.post-item"
+title = "a.plain::attr(aria-label)"
+url = "a.plain::attr(href)"
+cover = "img::attr(src)"
+detail_title = "h1.entry-title"
+detail_author = "div.entry-content blockquote a[href*='/category/']"
+detail_genres = "a[rel='tag']"
+chapter_item = "self"
+page_image = "div.entry-content .gallery img, div.entry-content img.size-full::attr(src)"

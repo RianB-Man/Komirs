@@ -57,7 +57,9 @@ impl DeclarativeHtmlSource {
 
     async fn fetch_list_page(&self, endpoint_tmpl: &str, page: u32, query: &str) -> Result<MangaPage> {
         let encoded_query: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+        let offset20 = (page.saturating_sub(1) * 20).to_string();
         let path = endpoint_tmpl
+            .replace("{offset20}", &offset20)
             .replace("{page}", &page.to_string())
             .replace("{query}", &encoded_query);
         let url = self.abs_url(&path);
@@ -182,9 +184,12 @@ impl DeclarativeHtmlSource {
             .cover
             .as_deref()
             .and_then(|s| extract_from_doc(&doc, s))
+            .or_else(|| extract_from_doc(&doc, "meta[property='og:image']::attr(content)"))
+            .or_else(|| extract_from_doc(&doc, "meta[name='twitter:image']::attr(content)"))
             .map(|u| self.abs_url(&u));
 
         let mut chapters = Vec::new();
+        let mut seen_chapter_urls = HashSet::new();
         let ch_item_str = self
             .config
             .selectors
@@ -204,23 +209,50 @@ impl DeclarativeHtmlSource {
             .as_deref()
             .unwrap_or("a::attr(href)");
 
-        if let Ok(ch_sel) = Selector::parse(ch_item_str) {
-            for (idx, el) in doc.select(&ch_sel).enumerate() {
-                let Some(raw_url) = extract_from_element(&el, ch_url_expr) else {
-                    continue;
-                };
-                let cname = extract_from_element(&el, ch_title_expr)
-                    .unwrap_or_else(|| format!("Chapter {}", idx + 1));
-                let num = extract_number(&cname).unwrap_or((idx + 1) as f32);
-                let abs = self.abs_url(&raw_url);
+        if ch_item_str != "self" {
+            if let Ok(ch_sel) = Selector::parse(ch_item_str) {
+                for (idx, el) in doc.select(&ch_sel).enumerate() {
+                    let Some(raw_url) = extract_from_element(&el, ch_url_expr) else {
+                        continue;
+                    };
+                    let abs = self.abs_url(&raw_url);
+                    if !seen_chapter_urls.insert(abs.clone()) {
+                        continue;
+                    }
+                    let raw_cname = extract_from_element(&el, ch_title_expr)
+                        .unwrap_or_else(|| format!("Chapter {}", idx + 1));
+                    let cname = if !raw_cname.is_empty()
+                        && raw_cname.chars().all(|c| c.is_ascii_digit())
+                    {
+                        format!("Bagian {raw_cname}")
+                    } else {
+                        raw_cname
+                    };
+                    let num = extract_number(&cname).unwrap_or((chapters.len() + 1) as f32);
+                    chapters.push(Chapter {
+                        source_id: self.config.source.id.clone(),
+                        manga_id: manga_id.to_string(),
+                        chapter_id: abs.clone(),
+                        number: num,
+                        name: cname,
+                        published_at: None,
+                        web_url: abs,
+                    });
+                }
+            }
+        }
+
+        if chapters.is_empty() {
+            let abs_manga = self.abs_url(manga_id);
+            if ch_item_str == "self" || !self.parse_pages_html(&abs_manga, html).is_empty() {
                 chapters.push(Chapter {
                     source_id: self.config.source.id.clone(),
                     manga_id: manga_id.to_string(),
-                    chapter_id: abs.clone(),
-                    number: num,
-                    name: cname,
+                    chapter_id: abs_manga.clone(),
+                    number: 1.0,
+                    name: "Galeri Lengkap".to_string(),
                     published_at: None,
-                    web_url: abs,
+                    web_url: abs_manga,
                 });
             }
         }
@@ -478,5 +510,76 @@ mod tests {
         assert_eq!(pages[0].index, 0);
         assert_eq!(pages[1].index, 1);
         assert_eq!(pages[1].image_url, "https://demo.id/p2.webp");
+    }
+
+    #[test]
+    fn declarative_html_dedups_pagination_and_supports_single_page_albums() {
+        let mut cfg = SourceConfig {
+            source: SourceConfigMeta {
+                id: "buondua".into(),
+                name: "BuonDua".into(),
+                kind: SourceKind::HtmlSelector,
+                lang: "en".into(),
+                enabled: true,
+                base_url: "https://buondua.com".into(),
+                api_url: None,
+            },
+            headers: SourceHeaders::default(),
+            endpoints: SourceEndpoints::default(),
+            selectors: SourceSelectors {
+                list_item: Some("div.items-row".into()),
+                title: Some("h2 a".into()),
+                url: Some("div.item-thumb a::attr(href)".into()),
+                cover: Some("div.item-thumb img::attr(src)".into()),
+                detail_title: Some("h1".into()),
+                detail_description: None,
+                detail_author: None,
+                detail_status: None,
+                detail_genres: Some("div.article-tags a.tag".into()),
+                chapter_item: Some("ul.pagination-list li".into()),
+                chapter_title: Some("a".into()),
+                chapter_url: Some("a::attr(href)".into()),
+                page_image: Some("div.article-fulltext img::attr(src)".into()),
+            },
+        };
+        let net = NetClient::new().unwrap();
+        let src = DeclarativeHtmlSource {
+            config: cfg.clone(),
+            cookie_override: String::new(),
+            user_agent_override: String::new(),
+            net: net.clone(),
+        };
+
+        let multi_html = r#"
+            <h1>Album A</h1>
+            <div class="article-tags"><a class="tag" href="/tag/1">Cosplay</a></div>
+            <ul class="pagination-list">
+                <li><a href="/album-1?page=1">1</a></li>
+                <li><a href="/album-1?page=2">2</a></li>
+            </ul>
+            <ul class="pagination-list">
+                <li><a href="/album-1?page=1">1</a></li>
+                <li><a href="/album-1?page=2">2</a></li>
+            </ul>
+            <div class="article-fulltext"><img src="https://i2.buondua.com/1.jpg"></div>
+        "#;
+        let (detail, chapters) = src.parse_detail_html("/album-1", multi_html);
+        assert_eq!(detail.genres, vec!["Cosplay"]);
+        assert_eq!(chapters.len(), 2);
+        assert_eq!(chapters[0].name, "Bagian 1");
+        assert_eq!(chapters[1].name, "Bagian 2");
+
+        cfg.selectors.chapter_item = Some("self".into());
+        let single_src = DeclarativeHtmlSource {
+            config: cfg,
+            cookie_override: String::new(),
+            user_agent_override: String::new(),
+            net,
+        };
+        let single_html = r#"<h1>Album B</h1><div class="article-fulltext"><img src="https://i2.buondua.com/solo.jpg"></div>"#;
+        let (_, solo_chapters) = single_src.parse_detail_html("/album-b", single_html);
+        assert_eq!(solo_chapters.len(), 1);
+        assert_eq!(solo_chapters[0].name, "Galeri Lengkap");
+        assert_eq!(solo_chapters[0].chapter_id, "https://buondua.com/album-b");
     }
 }
