@@ -1,0 +1,31 @@
+[source]
+id = "manhwa18"
+name = "Manhwa18CC"
+kind = "html_selector"
+lang = "en"
+enabled = true
+base_url = "https://manhwa18.cc"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://manhwa18.cc/"
+
+[endpoints]
+popular = "/webtoons?orderby=trending&page={page}"
+latest = "/webtoons?orderby=latest&page={page}"
+search = "/search?q={query}&page={page}"
+
+[selectors]
+list_item = "div.manga-item"
+title = "div.data h3 a"
+url = "div.thumb a::attr(href)"
+cover = "div.thumb img::attr(data-src)"
+detail_title = "h1"
+detail_description = "div.dsct p"
+detail_author = "div.author-content a"
+detail_status = "div.post-status div.post-content_item:last-child div.summary-content"
+detail_genres = "div.genres-content a"
+chapter_item = "ul.row-content-chapter li.a-h"
+chapter_title = "a.chapter-name"
+chapter_url = "a.chapter-name::attr(href)"
+page_image = "div.read-content img::attr(src)"

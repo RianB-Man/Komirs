@@ -55,11 +55,39 @@ impl DeclarativeHtmlSource {
         }
     }
 
+    fn proxied_image_url(&self, raw: &str) -> String {
+        let abs = self.abs_url(raw);
+        let Some(prefix) = self
+            .config
+            .headers
+            .image_proxy_prefix
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            return abs;
+        };
+        if abs.starts_with(prefix) {
+            return abs;
+        }
+        let stripped = abs
+            .strip_prefix("https://")
+            .or_else(|| abs.strip_prefix("http://"))
+            .unwrap_or(&abs);
+        format!("{}{}", prefix.trim_end_matches('/'), format!("/{stripped}"))
+    }
+
     async fn fetch_list_page(&self, endpoint_tmpl: &str, page: u32, query: &str) -> Result<MangaPage> {
         let encoded_query: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
         let offset20 = (page.saturating_sub(1) * 20).to_string();
+        let page_path = if page <= 1 {
+            String::new()
+        } else {
+            format!("/page/{page}")
+        };
         let path = endpoint_tmpl
             .replace("{offset20}", &offset20)
+            .replace("{page_path}", &page_path)
             .replace("{page}", &page.to_string())
             .replace("{query}", &encoded_query);
         let url = self.abs_url(&path);
@@ -108,7 +136,7 @@ impl DeclarativeHtmlSource {
                 .filter(|u| !u.to_ascii_lowercase().starts_with("data:image"))
                 .or_else(|| extract_from_element(&el, "img::attr(data-lazy-src)"))
                 .or_else(|| extract_from_element(&el, "img::attr(data-src)"))
-                .map(|u| self.abs_url(&u));
+                .map(|u| self.proxied_image_url(&u));
             items.push(Manga {
                 source_id: self.config.source.id.clone(),
                 manga_id: abs.clone(),
@@ -186,7 +214,7 @@ impl DeclarativeHtmlSource {
             .and_then(|s| extract_from_doc(&doc, s))
             .or_else(|| extract_from_doc(&doc, "meta[property='og:image']::attr(content)"))
             .or_else(|| extract_from_doc(&doc, "meta[name='twitter:image']::attr(content)"))
-            .map(|u| self.abs_url(&u));
+            .map(|u| self.proxied_image_url(&u));
 
         let mut chapters = Vec::new();
         let mut seen_chapter_urls = HashSet::new();
@@ -324,7 +352,7 @@ impl DeclarativeHtmlSource {
                 {
                     continue;
                 }
-                let abs = self.abs_url(raw);
+                let abs = self.proxied_image_url(raw);
                 if !seen_urls.insert(abs.clone()) {
                     continue;
                 }
@@ -376,13 +404,24 @@ impl ComicSource for DeclarativeHtmlSource {
     }
 
     async fn search(&self, query: &str, page: u32) -> Result<MangaPage> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            let tmpl = self
+                .config
+                .endpoints
+                .latest
+                .as_deref()
+                .or(self.config.endpoints.popular.as_deref())
+                .context("endpoint list tidak didefinisikan pada ekstensi TOML")?;
+            return self.fetch_list_page(tmpl, page, "").await;
+        }
         let tmpl = self
             .config
             .endpoints
             .search
             .as_deref()
-            .context("endpoint search tidak didefinisikan pada ekstensi TOML")?;
-        self.fetch_list_page(tmpl, page, query).await
+            .context("Situs ini tidak menyediakan pencarian server; jelajahi tab Populer / Terbaru")?;
+        self.fetch_list_page(tmpl, page, trimmed).await
     }
 
     async fn detail_and_chapters(&self, manga_id: &str) -> Result<(MangaDetail, Vec<Chapter>)> {
@@ -574,12 +613,30 @@ mod tests {
             config: cfg,
             cookie_override: String::new(),
             user_agent_override: String::new(),
-            net,
+            net: net.clone(),
         };
         let single_html = r#"<h1>Album B</h1><div class="article-fulltext"><img src="https://i2.buondua.com/solo.jpg"></div>"#;
         let (_, solo_chapters) = single_src.parse_detail_html("/album-b", single_html);
         assert_eq!(solo_chapters.len(), 1);
         assert_eq!(solo_chapters[0].name, "Galeri Lengkap");
         assert_eq!(solo_chapters[0].chapter_id, "https://buondua.com/album-b");
+
+        let mut proxy_cfg = single_src.config.clone();
+        proxy_cfg.headers.image_proxy_prefix = Some("https://i0.wp.com/".into());
+        let proxy_src = DeclarativeHtmlSource {
+            config: proxy_cfg,
+            cookie_override: String::new(),
+            user_agent_override: String::new(),
+            net,
+        };
+        let pages = proxy_src.parse_pages_html(
+            "https://www.manhwaindo.my/ch-1/",
+            r#"<div class="article-fulltext"><img src="http://imgx-id.gmbr.pro/uploads/1.jpg"></div>"#,
+        );
+        assert_eq!(pages.len(), 1);
+        assert_eq!(
+            pages[0].image_url,
+            "https://i0.wp.com/imgx-id.gmbr.pro/uploads/1.jpg"
+        );
     }
 }

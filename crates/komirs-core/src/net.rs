@@ -173,7 +173,10 @@ fn build_headers(
         map.insert(USER_AGENT, val);
     }
     if let Some(r) = referer.map(str::trim).filter(|s| !s.is_empty()) {
-        if let Ok(val) = HeaderValue::from_str(r) {
+        let ascii_ref = url::Url::parse(r)
+            .map(|u| u.to_string())
+            .unwrap_or_else(|_| r.to_string());
+        if let Ok(val) = HeaderValue::from_str(&ascii_ref) {
             map.insert(REFERER, val);
         }
     }

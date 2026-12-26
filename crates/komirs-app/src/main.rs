@@ -68,6 +68,9 @@ fn main() -> Result<()> {
     if args.iter().any(|a| a == "--test-cosplay") {
         return test_cosplay_cli();
     }
+    if args.iter().any(|a| a == "--test-batch2") {
+        return test_batch2_cli();
+    }
 
     // Force Slint pure-CPU software renderer via winit so Windows never loads GPU/OpenGL DLLs.
     std::env::set_var("SLINT_BACKEND", "winit-software");
@@ -378,6 +381,60 @@ fn test_cosplay_cli() -> Result<()> {
         }
         println!(
             "RAM after cosplay test: WorkingSet={:.2} MB | Private={:.2} MB",
+            process_memory_mb(),
+            process_private_memory_mb()
+        );
+        Ok::<(), anyhow::Error>(())
+    })
+}
+
+fn test_batch2_cli() -> Result<()> {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
+    let net = NetClient::new()?;
+    let root = data_root();
+    let reg = SourceRegistry::load(extensions_dir(), root.join("local"), &[], net.clone());
+
+    rt.block_on(async {
+        for id in ["jjcos", "manhwa18", "manhwaindo"] {
+            let src = reg
+                .get(id)
+                .ok_or_else(|| anyhow::anyhow!("ekstensi {id} tidak ditemukan"))?;
+            let pop = src.popular(1).await?;
+            assert!(!pop.items.is_empty(), "{id} popular returned 0 items");
+            let first = pop
+                .items
+                .iter()
+                .find(|m| !m.title.contains("ssrf"))
+                .unwrap_or(&pop.items[0]);
+            let (detail, chapters) = src.detail_and_chapters(&first.manga_id).await?;
+            assert!(!chapters.is_empty(), "{id} detail returned 0 chapters");
+            let pages = src.pages(&chapters[0].chapter_id).await?;
+            assert!(!pages.is_empty(), "{id} pages returned 0 images");
+            let img_bytes = net
+                .get_bytes(
+                    &pages[0].image_url,
+                    None,
+                    pages[0].referer.as_deref(),
+                    None,
+                    &[],
+                )
+                .await?;
+            assert!(!img_bytes.is_empty(), "{id} page 0 image empty");
+            println!(
+                "[PASS] {id}: list={} | title='{}' (cover={}) | chapters={} | pages={} | img0_bytes={}",
+                pop.items.len(),
+                detail.manga.title.chars().take(48).collect::<String>(),
+                first.cover_url.is_some(),
+                chapters.len(),
+                pages.len(),
+                img_bytes.len(),
+            );
+        }
+        println!(
+            "RAM after batch2 test: WorkingSet={:.2} MB | Private={:.2} MB",
             process_memory_mb(),
             process_private_memory_mb()
         );

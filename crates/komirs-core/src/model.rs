@@ -137,6 +137,8 @@ pub struct SourceHeaders {
     pub user_agent: Option<String>,
     pub referer: Option<String>,
     pub cookie: Option<String>,
+    #[serde(default)]
+    pub image_proxy_prefix: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

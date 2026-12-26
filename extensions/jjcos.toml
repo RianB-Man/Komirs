@@ -1,0 +1,25 @@
+[source]
+id = "jjcos"
+name = "JJCOS"
+kind = "html_selector"
+lang = "en"
+enabled = true
+base_url = "https://jjcos.com"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://jjcos.com/"
+
+[endpoints]
+popular = "{page_path}/"
+latest = "{page_path}/"
+
+[selectors]
+list_item = "article.custom-article"
+title = "h3.fh5co-article-title a"
+url = "figure.img-box a::attr(href)"
+cover = "figure.img-box img::attr(src)"
+detail_title = "h1.fh5co-article-title"
+detail_genres = "a.tag"
+chapter_item = "self"
+page_image = "#post-content img::attr(src)"

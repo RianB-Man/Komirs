@@ -1,0 +1,32 @@
+[source]
+id = "manhwaindo"
+name = "ManhwaIndo"
+kind = "html_selector"
+lang = "id"
+enabled = true
+base_url = "https://www.manhwaindo.my"
+
+[headers]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+referer = "https://www.manhwaindo.my/"
+image_proxy_prefix = "https://i0.wp.com/"
+
+[endpoints]
+popular = "/series/page/{page}/?order=popular"
+latest = "/series/page/{page}/?order=update"
+search = "/?page={page}&s={query}"
+
+[selectors]
+list_item = "ul.bm-archive-grid li.bm-card-wrap"
+title = "span.bm-card__title"
+url = "a.bm-card::attr(href)"
+cover = "span.bm-cover img::attr(src)"
+detail_title = "h1.bm-series__title"
+detail_description = "div.bm-synopsis__body"
+detail_author = "dl.bm-meta dd"
+detail_status = "span.bm-badge--status"
+detail_genres = "div.bm-chips a.bm-chip"
+chapter_item = "ul.bm-chl__list li"
+chapter_title = "span.bm-chitem__name"
+chapter_url = "a.bm-chitem::attr(href)"
+page_image = "div.reader-area p img::attr(src)"
